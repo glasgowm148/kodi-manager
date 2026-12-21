@@ -46,7 +46,9 @@ def test_wal_database_snapshot_is_self_contained_and_restores(storage):
     # Only the database itself: its -wal/-shm are folded into the copy.
     assert sorted(p.name for p in folder.iterdir()) == ["cache.db", "settings.xml"]
     assert snap["files_copied"] == 2
-    conn = sqlite3.connect(str(folder / "cache.db"))
+    # Inspect the frozen main file alone. A writable open can create and retain
+    # its own -wal and -shm on macOS, changing the snapshot under test.
+    conn = sqlite3.connect((folder / "cache.db").as_uri() + "?mode=ro&immutable=1", uri=True)
     try:
         assert conn.execute("pragma integrity_check").fetchall() == [("ok",)]
         assert conn.execute("select count(*) from t").fetchone() == (500,)
@@ -60,7 +62,7 @@ def test_wal_database_snapshot_is_self_contained_and_restores(storage):
     writer.execute("delete from t")
     writer.execute("insert into t(v) values ('new')")
     wal = (live / "cache.db-wal").read_bytes()
-    writer.close()  # the last connection checkpoints and deletes the -wal: put it back
+    writer.close()  # Ensure the WAL is present even on builds that remove it at close.
     (live / "cache.db-wal").write_bytes(wal)
     stack = backup.create_stack_backup([info])
     assert stack["file_counts"] == {info["addon_id"]: 2}

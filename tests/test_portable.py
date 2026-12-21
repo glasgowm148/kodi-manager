@@ -107,6 +107,25 @@ def test_restore_cannot_traverse_or_follow_backup_symlink(tmp_path):
                 restore_backup({"addon_id": "plugin.test"}, "synthetic")
 
 
+def test_failed_package_build_preserves_the_previous_archive_and_checksum(tmp_path, monkeypatch):
+    spec = importlib.util.spec_from_file_location("build_addon", ROOT / "scripts/build_addon.py")
+    builder = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(builder)
+    builder.build(tmp_path)
+    before = {path.name: path.read_bytes() for path in tmp_path.iterdir()}
+    read = Path.read_bytes
+
+    def interrupted(path):
+        if path.name == "widgets.js":
+            raise OSError("interrupted source read")
+        return read(path)
+
+    monkeypatch.setattr(Path, "read_bytes", interrupted)
+    with pytest.raises(OSError, match="interrupted"):
+        builder.build(tmp_path)
+    assert {path.name: path.read_bytes() for path in tmp_path.iterdir()} == before
+
+
 def test_companion_uses_canonical_sources_and_is_deterministic(tmp_path):
     spec = importlib.util.spec_from_file_location("build_addon", ROOT / "scripts/build_addon.py")
     builder = importlib.util.module_from_spec(spec)

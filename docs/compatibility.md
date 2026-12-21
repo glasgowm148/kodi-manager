@@ -15,7 +15,7 @@ These are alpha releases. Passing a fixture test does not establish live TV comp
 | Kodi service | Requires Kodi `xbmc.python` API 3.0.0 | No universal Kodi/firmware guarantee |
 | Layout writes | Reviewed Bingie 2.0.2 and Skin Shortcuts 2.0.3 versions **and source hashes** | Unknown forks/patches are view-only |
 | Provider browsing | Enabled installed providers, real directory routes; POV, Fen, Fen Light, TMDb Helper, BBC iPlayer and Bingie Widgets limited to an allowlist of their listing routes, checked against 9,383 plugin URLs from one household TV | Provider code may use network/accounts; availability varies; other add-ons are checked for action words only |
-| Config recovery | Synthetic add-on/stack backup, restore and undo tests | Copies configuration; not APK/Android-data recovery or cloud history |
+| Config recovery | Synthetic add-on and stack backup, checksum, restore and undo tests, including snapshots created before 0.7.45 | Covers configuration only. APKs, Android app data and cloud history need separate recovery. |
 
 Start with read-only access and inspect the installed versions/profile. A customized Manager may
 contain separate fixes absent here: back it up before replacing it. Confirm the viewer is finished

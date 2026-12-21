@@ -122,7 +122,7 @@ class RequestHandler(BaseHTTPRequestHandler):
         timer.start()
         try:
             BaseHTTPRequestHandler.handle_one_request(self)
-        except (BrokenPipeError, ConnectionResetError):
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
             self.close_connection = True  # Disconnected clients cannot receive an error envelope.
         finally:
             timer.cancel()
@@ -473,6 +473,11 @@ class RequestHandler(BaseHTTPRequestHandler):
             timer.start()
             try:
                 raw = self.rfile.read(length)
+            except (ConnectionAbortedError, ConnectionResetError):
+                # Windows can signal a deadline shutdown as WSAECONNABORTED
+                # instead of a short read. No handler has run at this point.
+                self.close_connection = True
+                raise ValueError("Request body is incomplete or timed out; no action performed") from None
             finally:
                 with lock:
                     finished = True

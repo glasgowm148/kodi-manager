@@ -8,6 +8,7 @@ seconds, so a minute of a stalled exit replays in a fraction of a second.
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -42,7 +43,7 @@ def kodi_lines(lines):
 @unittest.skipUnless(os.name == "posix", "Android shell simulation needs POSIX")
 class ExitSequenceTests(unittest.TestCase):
     def run_sequence(self, lines, extra=(), trace=None, step=0.0, polls=2, append=None,
-                     reparent_after=-1, clock=True, raw=False, timeout=180, raw_trace=None):
+                     reparent_after=-1, clock=True, raw=False, timeout=180, raw_trace=None, shell='/bin/sh'):
         """Run the watcher over ``lines``; return (signalled, result json or None).
 
         ``polls`` replaces the 1500-poll watch limit (None keeps it), ``append``
@@ -71,7 +72,7 @@ class ExitSequenceTests(unittest.TestCase):
                 text = text.replace('"$i" -lt 1500', '"$i" -lt %d' % polls)
             script = root / 'guard.sh'; script.write_text(text)
             with open(root / 'trace', 'wb') as stderr:
-                subprocess.run(['/bin/sh', str(script), '999', '123', '%s' % log, '0', str(result)] + list(extra),
+                subprocess.run([shell, str(script), '999', '123', '%s' % log, '0', str(result)] + list(extra),
                                check=True, timeout=timeout, stderr=stderr)
             if trace is not None:
                 trace.extend(x.split(' ', 1)[1] for x in (root / 'trace').read_text().splitlines())
@@ -162,11 +163,12 @@ class ExitSequenceTests(unittest.TestCase):
     def test_hang_2_without_a_clock_still_ends_on_the_poll_limit(self):
         # The guard falls back to the shell's $SECONDS when /proc/uptime is unreadable. bash (macOS's
         # /bin/sh) and mksh (Android's) provide it, so only a shell without it (dash) has no clock.
-        seconds = subprocess.run(['/bin/sh', '-c', 'echo "${SECONDS:-}"'], capture_output=True, text=True).stdout.strip()
+        shell = shutil.which('dash') or '/bin/sh'
+        seconds = subprocess.run([shell, '-c', 'echo "${SECONDS:-}"'], capture_output=True, text=True).stdout.strip()
         if seconds.isdigit():
-            self.skipTest('/bin/sh provides $SECONDS, so the guard always has a clock here')
+            self.skipTest('No shell without $SECONDS available')
         trace = []
-        done, result = self.run_sequence(self.HANG_2, ['4'], trace, step=1.0, polls=None, raw=True, clock=False)
+        done, result = self.run_sequence(self.HANG_2, ['4'], trace, step=1.0, polls=None, raw=True, clock=False, shell=shell)
         self.assertTrue(done); self.assertEqual(result['result'], 'saved_stopping_all_stalled')
         self.assertEqual(trace[0], 'armed clock=none'); self.assertEqual(trace[-1], 'stalled polls ?s')
 

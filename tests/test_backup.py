@@ -304,6 +304,65 @@ def test_stack_missing_component_cannot_partially_restore_others(storage, tmp_pa
     assert backup.list_backups(other["addon_id"]) == []
 
 
+@pytest.mark.parametrize("damage", ["rename", "same_size", "empty_count"])
+def test_restore_rejects_changed_snapshot_before_undo(storage, damage):
+    root, settings, info = storage
+    settings.write_bytes(b"original")
+    snap = backup.create_backup(info)
+    folder = root / info["addon_id"] / snap["backup_id"]
+    saved = folder / "addon_data/settings.xml"
+    if damage == "rename":
+        saved.rename(saved.with_name("other.xml"))
+    elif damage == "same_size":
+        saved.write_bytes(b"modified")
+    else:
+        saved.unlink()
+        snap["files_copied"] = False
+        (folder / "manifest.json").write_text(json.dumps(snap))
+    settings.write_bytes(b"live")
+    with pytest.raises(ValueError, match="metadata|integrity|incomplete"):
+        backup.restore_backup(info, snap["backup_id"])
+    assert settings.read_bytes() == b"live"
+    assert len(backup.list_backups(info["addon_id"])) == 1
+
+
+def test_stack_checks_even_a_skipped_components_integrity_before_undo(storage, tmp_path):
+    root, settings, info = storage
+    settings.write_text("original")
+    other = tmp_path / "other"
+    other.mkdir()
+    (other / "data.bin").write_bytes(b"a" * (1024 * 1024 + 1))
+    extra = {"addon_id": "plugin.video.second", "addon_data_path": str(other)}
+    snap = backup.create_stack_backup([info, extra])
+    path = root / "_stack" / snap["backup_id"] / extra["addon_id"] / "data.bin"
+    with path.open("r+b") as data:
+        data.seek(-1, os.SEEK_END)
+        data.write(b"b")
+    settings.write_text("live")
+    for installed in ([info, extra], [info]):
+        index = SimpleNamespace(get={row["addon_id"]: row for row in installed}.get)
+        with pytest.raises(ValueError, match="integrity"):
+            backup.restore_stack_backup(index, snap["backup_id"])
+        assert settings.read_text() == "live"
+        assert backup.list_backups(info["addon_id"]) == []
+
+
+@pytest.mark.parametrize("stack", [False, True])
+def test_count_only_snapshot_remains_restorable(storage, stack):
+    root, settings, info = storage
+    settings.write_text("original")
+    snap = backup.create_stack_backup([info]) if stack else backup.create_backup(info)
+    folder = root / ("_stack" if stack else info["addon_id"]) / snap["backup_id"]
+    snap.pop("tree_sha256", None)
+    (folder / "manifest.json").write_text(json.dumps(snap))
+    settings.write_text("live")
+    if stack:
+        backup.restore_stack_backup(SimpleNamespace(get={info["addon_id"]: info}.get), snap["backup_id"])
+    else:
+        backup.restore_backup(info, snap["backup_id"])
+    assert settings.read_text() == "original"
+
+
 @pytest.mark.parametrize("stack", [False, True])
 @pytest.mark.parametrize("metadata", ["{", "[]"])
 def test_corrupt_restore_manifest_is_not_treated_as_legacy(storage, stack, metadata):
@@ -393,6 +452,7 @@ def test_restoring_an_older_own_snapshot_that_holds_internal_stores_still_works(
     (folder / "operations").mkdir()
     (folder / "operations/history.sqlite3").write_text("ancient history")
     manifest = json.loads((Path(folder).parent / "manifest.json").read_text())
+    manifest.pop("tree_sha256", None)  # Legacy manifests only recorded the number of files.
     manifest["files_copied"] += 1
     (Path(folder).parent / "manifest.json").write_text(json.dumps(manifest))
     (live / "operations/history.sqlite3").write_text("new history")
@@ -446,6 +506,9 @@ def _torn_sqlite_db(live):
     # uncommitted pages and cache.db-journal is hot.
     writer = sqlite3.connect(db, isolation_level=None)
     writer.execute("pragma cache_size=1")
+    # Some SQLite builds keep a separate 20,000-page spill threshold.
+    # Force the dirty pages onto disk so this is really a hot journal.
+    writer.execute("pragma cache_spill=1")
     writer.execute("begin")
     writer.execute("update t set v=?", ("b" * 500,))
     writer.execute("delete from t where id>1000")

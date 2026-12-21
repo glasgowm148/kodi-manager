@@ -24,10 +24,11 @@ for checkpoints. Keep a separate private copy before replacing a customized inst
   and accepts `"force": true`). Restoring while an add-on runs can be overwritten when it next saves.
 - **Failed restores.** If a restore fails part way, every folder it changed is put back from its undo
   backup before the error is shown. If that also fails, the error names the undo backups to restore.
-- **Damaged backups.** Invalid metadata or a missing checkpoint component is refused before any
-  settings change. Checkpoints restore only the folders declared in their manifest; extra folders
-  are ignored. Keep the original backup and use an intact private copy rather than editing its
-  metadata to bypass the check. Older snapshots without manifests retain their legacy checks.
+- **Damaged backups.** Starting with 0.7.45, restore verifies the checksum of every included
+  folder before it creates undo copies or changes settings. This catches renamed files and
+  damaged contents even when the number of files stays the same. Keep the original backup and
+  use an intact private copy if verification fails. Checkpoints ignore extra folders outside
+  the manifest. Older snapshots retain their original checks.
 - **Kodi Manager itself.** Restoring Kodi Manager's own folder keeps its current `settings.xml` and `device_identity.xml`
   (access token, LAN access, Enable writes); change those in Kodi.
 - **Nightly checkpoint.** Taken after 03:00 while the TV is idle. If something starts playing while it

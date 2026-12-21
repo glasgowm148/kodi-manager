@@ -1,4 +1,5 @@
 import contextlib
+import hashlib
 import json
 import os
 import shutil
@@ -517,6 +518,50 @@ def allocate_backup(scope, protect=(), estimate=None):
     return timestamp, backup_id, destination
 
 
+def _snapshot_tree(folder, files, should_stop=None):
+    """Hash the actual snapshot (including SQLite's committed copy) in bounded reads.
+
+    Use portable path separators, a NUL delimiter and a fixed-size digest per file.
+    Only the combined digest goes into the manifest, never individual settings or paths.
+    """
+    tree = hashlib.sha256()
+    total = 0
+    for rel in sorted(files, key=lambda name: name.replace(os.sep, "/")):
+        _check_stop(should_stop)
+        path = os.path.join(folder, rel)
+        content = hashlib.sha256()
+        if tvos_storage.virtual_xml(path):
+            data = tvos_storage.read_bytes(path)
+            content.update(data)
+            total += len(data)
+        else:
+            with open(path, "rb") as stream:
+                for block in iter(lambda: stream.read(1024 * 1024), b""):
+                    _check_stop(should_stop)
+                    content.update(block)
+                    total += len(block)
+        tree.update(rel.replace(os.sep, "/").encode("utf-8", "surrogateescape") + b"\0")
+        tree.update(content.digest())
+    _check_stop(should_stop)
+    return tree.hexdigest(), total
+
+
+def _verify_tree(folder, files, expected, should_stop):
+    if not isinstance(expected, str) or not re.fullmatch(r"[0-9a-f]{64}", expected):
+        raise ValueError("Snapshot metadata is invalid; nothing was restored")
+    if _snapshot_tree(folder, files, should_stop)[0] != expected:
+        raise ValueError("Backup integrity check failed; nothing was restored")
+
+
+def _file_count(metadata, key):
+    if key not in metadata:
+        return None  # Legacy snapshots predate file counts.
+    value = metadata[key]
+    if type(value) is not int or value < 0:
+        raise ValueError("Backup metadata has an invalid file count; nothing was restored")
+    return value
+
+
 def _files_bytes(folder, files):
     """Total size of the given files (relative to ``folder``) as copied."""
     total = 0
@@ -752,6 +797,7 @@ def create_backup(addon_info, kodi_version="", adapter="", protect=(), should_st
     with discard_on_failure(dest):
         files = _copytree(src, os.path.join(dest, "addon_data"), skip_top=skip,
                           should_stop=should_stop, exclude=exclude, snapshot=True)
+        digest, size = _snapshot_tree(os.path.join(dest, "addon_data"), files, should_stop)
         manifest = {
             "backup_id": backup_id,
             "addon_id": aid,
@@ -761,7 +807,8 @@ def create_backup(addon_info, kodi_version="", adapter="", protect=(), should_st
             "files_copied": len(files),
             "Kodi version": kodi_version,
             "adapter": adapter or addon_info.get("adapter_name", ""),
-            "total_bytes": _files_bytes(os.path.join(dest, "addon_data"), files),
+            "tree_sha256": digest,
+            "total_bytes": size,
         }
         os.makedirs(os.path.join(dest, "addon_data"), exist_ok=True)
         finish_backup(aid, dest, manifest, protect)
@@ -817,15 +864,17 @@ def restore_backup(addon_info, backup_id, should_stop=None, after_restore=None):
     snapshot = _backup_path(aid, backup_id)
     with _restoring(snapshot):
         src = os.path.join(snapshot, "addon_data")
-        if not os.path.isdir(src):
+        if not os.path.isdir(src) or os.path.islink(src):
             raise ValueError("Backup not found")
         manifest = _read_manifest(snapshot, strict=True)
-        expected = manifest.get("files_copied") if isinstance(manifest.get("files_copied"), int) else None
+        expected = _file_count(manifest, "files_copied")
         skip = ("backups",) if aid == SELF_ID else ()
         # Check before taking the undo snapshot, whose prune must not remove this one.
-        count = len(_source_files(src, skip))
-        if (expected is not None and count != expected) or (expected is None and count == 0):
+        files = _source_files(src, skip, should_stop)
+        if (expected is not None and len(files) != expected) or (expected is None and not files):
             raise ValueError("Backup is incomplete or empty; nothing was restored")
+        if "tree_sha256" in manifest:
+            _verify_tree(src, files, manifest["tree_sha256"], should_stop)
         dest = live_addon_data(addon_info)
         undo = create_backup(addon_info, adapter=addon_info.get("adapter_name", ""), protect=(backup_id,),
                              should_stop=should_stop)
@@ -883,7 +932,7 @@ def create_stack_backup(addons, kodi_version="", note="", should_stop=None):
                                _self_state if addon["addon_id"] == SELF_ID else None) for addon in addons)
 
     ts, backup_id, root = allocate_backup("_stack", estimate=estimate)
-    included, skipped, counts, total_bytes = [], [], {}, 0
+    included, skipped, counts, digests, total_bytes = [], [], {}, {}, 0
     with discard_on_failure(root):
         for addon in addons:
             if not addon or not addon.get("addon_id"):
@@ -896,12 +945,14 @@ def create_stack_backup(addons, kodi_version="", note="", should_stop=None):
                                   exclude=_self_state if addon["addon_id"] == SELF_ID else None, snapshot=True)
                 os.makedirs(os.path.join(root, addon["addon_id"]), exist_ok=True)
                 counts[addon["addon_id"]] = len(files)
-                total_bytes += _files_bytes(os.path.join(root, addon["addon_id"]), files)
+                digests[addon["addon_id"]], size = _snapshot_tree(os.path.join(root, addon["addon_id"]), files, should_stop)
+                total_bytes += size
                 included.append(addon["addon_id"])
             else:
                 skipped.append(addon["addon_id"])
         manifest = {"backup_id": backup_id, "timestamp": ts, "included_folders": included, "skipped_folders": skipped,
-                    "file_counts": counts, "total_bytes": total_bytes, "Kodi version": kodi_version, "note": note}
+                    "file_counts": counts, "tree_sha256": digests, "total_bytes": total_bytes,
+                    "Kodi version": kodi_version, "note": note}
         finish_backup("_stack", root, manifest)
     return manifest
 
@@ -933,7 +984,7 @@ def _restore_stack(index, backup_id, root, should_stop, after_restore=None):
     if not os.path.isdir(root):
         raise ValueError("Stack backup not found")
     manifest = _read_manifest(root, strict=True)
-    counts = manifest.get("file_counts") or {}
+    counts = manifest.get("file_counts", {})
     if not isinstance(counts, dict):
         raise ValueError("Stack backup metadata is invalid; nothing was restored")
     folders = os.listdir(root)
@@ -946,23 +997,26 @@ def _restore_stack(index, backup_id, root, should_stop, after_restore=None):
             src = _backup_path("_stack", backup_id, aid)
             if not os.path.isdir(src) or os.path.islink(src):
                 raise ValueError("Stack backup is incomplete; nothing was restored")
+    digests = manifest.get("tree_sha256")
+    if "tree_sha256" in manifest and (not isinstance(digests, dict) or set(digests) != set(folders)
+                                      or set(counts) != set(folders)):
+        raise ValueError("Stack backup metadata is invalid; nothing was restored")
     restored, skipped, undo_backups = [], [], {}
     plan = []
     for aid in sorted(folders):
         src = os.path.join(root, aid)
         if aid == "manifest.json" or not os.path.isdir(src) or os.path.islink(src):
             continue
+        skip = ("backups",) if aid == SELF_ID else ()
+        expected = _file_count(counts, aid)
+        files = _source_files(src, skip, should_stop)
+        if expected is not None and len(files) != expected:
+            raise ValueError("Stack backup is incomplete for %s; nothing was restored" % aid)
+        if digests is not None:
+            _verify_tree(src, files, digests[aid], should_stop)
         addon = index.get(aid)
         dest = live_addon_data(addon) if addon else ""
-        if not (addon and dest):
-            skipped.append(aid)
-            continue
-        skip = ("backups",) if aid == SELF_ID else ()
-        expected = counts.get(aid) if isinstance(counts.get(aid), int) else None
-        count = len(_source_files(src, skip))
-        if expected is not None and count != expected:
-            raise ValueError("Stack backup is incomplete for %s; nothing was restored" % aid)
-        if expected is None and count == 0:
+        if not (addon and dest) or (expected is None and not files):
             # Older snapshots did not record file counts: never empty a live folder from one.
             skipped.append(aid)
             continue

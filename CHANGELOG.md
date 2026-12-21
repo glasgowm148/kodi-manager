@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.45 (unreleased)
+
+- New add-on and stack snapshots store a SHA-256 checksum of each folder's file names and contents. Restore checks every included folder before creating undo snapshots or changing live settings. Existing backups without checksums remain readable.
+- Treat Windows socket aborts during a request body read as incomplete requests, preserving the same deadline and write checks.
+- Stage the add-on ZIP and its checksum before replacing a previous build.
+
 ## 0.7.44 — 2026-10-23 (candidate)
 
 - Widget rows are not refreshed while nobody is watching (screensaver or display off, or no remote input for an hour); each refresh runs the source add-on, and doing so all night grew Kodi's memory on the Shield. Stale rows are swept as soon as someone is back.

@@ -96,13 +96,18 @@ def test_dripping_headers_cannot_hold_every_slot(serve):
             sock.close()
 
 
+def _assert_closed_without_response(sock):
+    try:
+        assert sock.recv(4096) == b""
+    except (ConnectionResetError, ConnectionAbortedError):
+        pass  # Windows may report a reset or abort in place of EOF. Timeouts still fail.
+
+
 def test_headers_cut_off_by_the_deadline_are_never_acted_on(serve):
     httpd = serve(QuickDeadline)
-    sock = socket.create_connection(httpd.server_address)
-    sock.sendall(b"GET /api/logs HTTP/1.0\r\nAuthorization: Bearer tok\r\n")
-    sock.settimeout(5)
-    assert sock.recv(100) == b""      # closed at the deadline without a response
-    sock.close()
+    with socket.create_connection(httpd.server_address, timeout=5) as sock:
+        sock.sendall(b"GET /api/logs HTTP/1.0\r\nAuthorization: Bearer tok\r\n")
+        _assert_closed_without_response(sock)
 
 
 class OneLanClient(QuickDeadline):
@@ -349,6 +354,22 @@ def test_complete_body_can_perform_authorized_write(serve):
     assert writes == [{"enabled": True}]
 
 
+@pytest.mark.parametrize("error", [ConnectionAbortedError, ConnectionResetError])
+def test_aborted_body_read_is_an_incomplete_request(error):
+    def closed(size):
+        raise error()
+
+    handler = server.RequestHandler.__new__(server.RequestHandler)
+    handler.server = SimpleNamespace(body_deadline=5)
+    handler.headers = {"Content-Length": "10"}
+    handler.rfile = SimpleNamespace(read=closed)
+    with pytest.raises(ValueError, match="incomplete"):
+        handler.body()
+    assert handler.close_connection
+    assert handler._body is None
+    _assert_closed_without_response(SimpleNamespace(recv=closed))
+
+
 def test_dripping_body_is_closed_and_frees_handler(serve):
     httpd, writes, entered = body_server(serve)
     stop = threading.Event()
@@ -366,10 +387,7 @@ def test_dripping_body_is_closed_and_frees_handler(serve):
         thread = threading.Thread(target=drip, daemon=True)
         thread.start()
         try:
-            try:
-                assert sock.recv(4096) == b""
-            except ConnectionResetError:
-                pass  # Windows may reset instead of returning EOF.
+            _assert_closed_without_response(sock)
         finally:
             stop.set()
             thread.join()

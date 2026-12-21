@@ -81,15 +81,15 @@ def operations_service(tmp_path, monkeypatch):
         kodi=SimpleNamespace(jsonrpc=lambda *args: {"result": players}),
         config={"host": "127.0.0.1", "auth_token": "synthetic-token", "write_enabled": True},
         operations=History(tmp_path / "operations"), logs=[], log=lambda *args: None,
-        retired=False, web_root="", delay=0, retire_after_write=False, fail_after_write=None,
+        retired=False, web_root="", finish_write=None, retire_after_write=False, fail_after_write=None,
     )
     monkeypatch.setattr(api_status, "translate", lambda path: str(tmp_path / "metrics.json"))
     class Handler(server.make_handler(state)):
         def api_stack_backup(self):
             self._require_idle("Stop playback before taking a checkpoint", 409)
             writes.append("backup")
-            if state.delay:
-                time.sleep(state.delay)
+            if state.finish_write is not None:
+                assert state.finish_write.wait(5), "Client did not release the delayed write"
             if state.retire_after_write:
                 state.retired = True
             if state.fail_after_write == "oserror":
@@ -206,17 +206,32 @@ def test_profile_retirement_after_write_reports_unknown_with_backup(operations_s
     assert "Do not repeat" in body["next_step"]
 
 
-def test_timeout_can_complete_write_and_client_never_repeats_it(operations_service):
+def test_timeout_can_complete_write_and_client_never_repeats_it(operations_service, monkeypatch):
     service = operations_service
-    service.state.delay = .15
-    client = ManagerClient(service.url, "synthetic-token", allow_writes=True, timeout=.03)
-    with pytest.raises(ManagerError) as caught:
-        client.request("/api/stack/backup", "POST", {})
+    # The server finishes only after the real client timeout. Wait for its history
+    # write so slower file systems cannot race the final assertion.
+    service.state.finish_write = threading.Event()
+    recorded = threading.Event()
+    append = service.state.operations.append
+
+    def record_completion(row):
+        result = append(row)
+        recorded.set()
+        return result
+
+    monkeypatch.setattr(service.state.operations, "append", record_completion)
+    client = ManagerClient(service.url, "synthetic-token", allow_writes=True, timeout=.2)
+    try:
+        with pytest.raises(ManagerError) as caught:
+            client.request("/api/stack/backup", "POST", {})
+    finally:
+        service.state.finish_write.set()
     assert caught.value.code == "outcome_unknown" and caught.value.outcome == "unknown"
     assert caught.value.correlation_id == client.last_correlation_id
-    time.sleep(.2)
+    assert recorded.wait(5), "Timed-out write never reached operation history"
     assert service.writes == ["backup"]
-    assert service.state.operations.selected()[0]["outcome"] == "succeeded"
+    row, = service.state.operations.selected()
+    assert row["outcome"] == "succeeded" and row["correlation_id"] == client.last_correlation_id
     assert client.last_operation is None
 
 

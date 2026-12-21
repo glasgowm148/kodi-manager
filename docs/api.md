@@ -147,6 +147,10 @@ dependent is never proof that uninstalling is safe. This API does not uninstall 
 | `POST /api/stack/restore` | yes | `{"backup_id": "…", "force": false}` | `{restored[], skipped[], undo_backups{ADDON_ID: BACKUP_ID}, restart_required, live?}`. Restore each undo backup with `POST /api/addons/ID/restore` to undo. `live` as for one add-on. |
 
 Checkpoint manifests made by 0.7.8 and later also carry `total_bytes`.
+Version 0.7.45 adds `tree_sha256` to add-on and checkpoint manifests. It is a
+hex digest for a single add-on and an object mapping add-on IDs to hex digests
+for a checkpoint. It covers relative paths and file contents. Restore still
+accepts older snapshots without this field.
 
 Backups live in the Kodi profile under `addon_data/service.kodi.addonadmin/backups`. See
 [recovery](recovery.md) for retention and restoring by hand.

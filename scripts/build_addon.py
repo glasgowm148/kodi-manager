@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 import re
+import tempfile
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
@@ -36,14 +37,23 @@ def build(destination=None):
     for asset in re.findall(r"<(?:icon|fanart|banner|clearlogo|screenshot)>([^<]+)</", metadata):
         if asset not in entries:
             raise ValueError("addon.xml names a missing asset: " + asset)
-    with ZipFile(target, "w", ZIP_DEFLATED) as archive:
-        for relative, source in sorted(entries.items()):
-            info = ZipInfo(ADDON_ID + "/" + relative, (2026, 1, 1, 0, 0, 0))
-            info.compress_type = ZIP_DEFLATED
-            info.external_attr = 0o100644 << 16
-            archive.writestr(info, source.read_bytes())
-    checksum = hashlib.sha256(target.read_bytes()).hexdigest()
-    target.with_suffix(".zip.sha256").write_text(checksum + "  " + target.name + "\n")
+    # Stage both files beside the destination. A failed read or ZIP write must
+    # leave the previous complete package and checksum available.
+    with tempfile.TemporaryDirectory(dir=out) as tmp:
+        staged = Path(tmp) / target.name
+        with ZipFile(staged, "w", ZIP_DEFLATED) as archive:
+            for relative, source in sorted(entries.items()):
+                if source.is_symlink():
+                    raise ValueError("Linked package source: " + relative)
+                info = ZipInfo(ADDON_ID + "/" + relative, (2026, 1, 1, 0, 0, 0))
+                info.compress_type = ZIP_DEFLATED
+                info.external_attr = 0o100644 << 16
+                archive.writestr(info, source.read_bytes())
+        checksum = hashlib.sha256(staged.read_bytes()).hexdigest()
+        sidecar = staged.with_suffix(".zip.sha256")
+        sidecar.write_text(checksum + "  " + target.name + "\n")
+        staged.replace(target)
+        sidecar.replace(target.with_suffix(".zip.sha256"))
     return target
 
 
