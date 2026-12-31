@@ -77,6 +77,14 @@ def check(root):
             assert schema["url"] == expected, f"Wrong structured-data URL: {path}"
         assert 'content="index,follow' in text, f"Page not indexable: {path}"
     assert len(pages) == len(urls), "Sitemap contains missing pages"
+    # Kodi's HTTP directory parser caches one filename per line when browsing
+    # Install from zip. Omitted files can be inaccessible until Kodi restarts.
+    listing = (root / "index.html").read_text(encoding="utf-8").splitlines()
+    for name in ("repository.kodi-manager.zip", "addons.xml", "addons.xml.sha256"):
+        anchor = f'<a href="{name}">{name}</a>'
+        assert any(anchor in line and line.count("<a ") == 1 for line in listing), (
+            f"Kodi File Manager cannot see {name} in the repository listing"
+        )
     count = 0
     for path, page in pages.items():
         for link in page.links:
