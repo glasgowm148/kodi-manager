@@ -88,6 +88,10 @@ def build(addon, checksums, output, archives=()):
     for package in previous:
         shutil.copyfile(package, service_dir / package.name)
     shutil.copyfile(addon, service_dir / addon.name)  # Preserve exact published bytes.
+    for package in service_dir.glob(SERVICE_ID + "-*.zip"):
+        package.with_suffix(package.suffix + ".sha256").write_text(
+            hashlib.sha256(package.read_bytes()).hexdigest() + "  " + package.name + "\n"
+        )
     for name, data in assets.items():
         target = service_dir / name
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -100,7 +104,12 @@ def build(addon, checksums, output, archives=()):
         REPO_ID + "/addon.xml": repository_xml,
         REPO_ID + "/LICENSE": (ROOT / "LICENSE").read_bytes(),
     })
+    repo_digest = hashlib.sha256(repo_zip.read_bytes()).hexdigest()
+    repo_zip.with_suffix(repo_zip.suffix + ".sha256").write_text(
+        repo_digest + "  " + repo_zip.name + "\n"
+    )
     shutil.copyfile(repo_zip, output / (REPO_ID + ".zip"))
+    (output / (REPO_ID + ".zip.sha256")).write_text(repo_digest + "  " + REPO_ID + ".zip\n")
     index = ET.Element("addons")
     index.extend([repository, service])
     data = ET.tostring(index, encoding="utf-8", xml_declaration=True) + b"\n"

@@ -46,7 +46,11 @@ def test_kodi_can_resolve_every_package_and_asset(tmp_path):
             assert (output / metadata.attrib["id"] / asset.text).is_file()
     assert (output / repo.SERVICE_ID / addon.name).read_bytes() == addon.read_bytes()
     installer = output / "repository.kodi-manager.zip"
-    assert installer.read_bytes() == (output / repo.REPO_ID / "repository.kodi-manager-1.0.0.zip").read_bytes()
+    assert installer.read_bytes() == (output / repo.REPO_ID / "repository.kodi-manager-1.0.1.zip").read_bytes()
+    for package in output.rglob("*.zip"):
+        sidecar = package.with_suffix(package.suffix + ".sha256")
+        assert sidecar.exists()
+        assert sidecar.read_text().split() == [hashlib.sha256(package.read_bytes()).hexdigest(), package.name]
     assert 'href="repository.kodi-manager.zip"' in (output / "index.html").read_text()
     with ZipFile(installer) as archive:
         metadata = ET.fromstring(archive.read(repo.REPO_ID + "/addon.xml"))
@@ -55,6 +59,7 @@ def test_kodi_can_resolve_every_package_and_asset(tmp_path):
     assert directory.attrib["minversion"] == "19.0.0"
     assert directory.findtext("info") == base + "addons.xml"
     assert directory.findtext("checksum") == base + "addons.xml.sha256"
+    assert directory.findtext("hashes") == "sha256"
     assert base.startswith("https://")
     second = repo.build(addon, checksums, tmp_path / "second")
     assert installer.read_bytes() == (second / installer.name).read_bytes()

@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<addon id="repository.kodi-manager" name="Kodi Manager Repository (preview)" version="1.0.0" provider-name="Kodi Manager contributors">
+<addon id="repository.kodi-manager" name="Kodi Manager Repository (preview)" version="1.0.1" provider-name="Kodi Manager contributors">
   <extension point="xbmc.addon.repository">
     <dir minversion="19.0.0">
       <info>https://glasgowm148.github.io/kodi-manager/addons.xml</info>
       <checksum>https://glasgowm148.github.io/kodi-manager/addons.xml.sha256</checksum>
       <datadir zip="true">https://glasgowm148.github.io/kodi-manager/</datadir>
-      <hashes>false</hashes>
+      <hashes>sha256</hashes>
     </dir>
   </extension>
   <extension point="xbmc.addon.metadata">

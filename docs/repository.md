@@ -12,13 +12,14 @@ Users install `repository.kodi-manager.zip` once, then install Kodi Manager from
 - The newest published service ZIP, including releases marked prerelease, with its metadata and artwork.
 - Older checksummed release ZIPs, so devices with a cached index can still download their selected version.
 - `addons.xml.sha256`, a change indicator for Kodi's repository refresh.
+- `.sha256` sidecars for every repository and service ZIP, used by Kodi's package verifier.
 
 The builder checks the ZIP against the release's `SHA256SUMS`, checks its ID/version/layout,
 and copies the exact published ZIP. It never rebuilds service code from `main` for distribution.
 The repository definition lives in `repository/addon.xml`; service sources remain canonical in `src/`.
-GitHub Pages cannot supply custom package hash headers, so the repository uses HTTPS with
-`hashes=false`. Published release checksums are verified during the build; they are not an
-independent publisher signature.
+GitHub Pages cannot supply custom package hash headers, so the repository publishes adjacent
+SHA-256 sidecars and uses `hashes=sha256`. Kodi verifies each ZIP before installing it.
+Published release checksums are also verified during the build.
 
 ## Automatic publication
 
