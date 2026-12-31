@@ -21,8 +21,9 @@ For service installation and profile tokens, use [setup](setup.md).
   dashboard. Open it as `http://<tv-ip>:8765` or `http://<name>.local:8765`.
 - **Envelope.** Success: `{"ok": true, "data": …}`. Failure: `{"ok": false, "error": {"code": "…",
   "message": "…", "details": {…}}}`. Clients should branch on `code`, not on the message text.
-- **Writes.** Every `POST` or `PATCH` needs **Enable writes** turned on in the add-on settings, except
-  the read-only posts marked *read* below. With writes off they answer `403` `write_disabled`.
+- **Writes.** Turn on **Enable writes** for changes through the dashboard. Otherwise writes return
+  `403` `write_disabled`. Read-only requests and the identity check work with writes off. From
+  0.7.46, you can separately allow authenticated voice search from the device running Kodi.
   A write that changes settings makes a backup first. A `POST` or `PATCH` whose `Origin` header names
   another host answers `403` `origin_mismatch`; the dashboard itself is same-origin.
 - **Busy Kodi.** Actions that would interrupt viewing refuse with code `playback_active` while

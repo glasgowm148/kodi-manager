@@ -18,7 +18,7 @@
   <extension point="xbmc.addon.metadata">
     <summary lang="en_GB">Browser dashboard for your Kodi add-ons and settings</summary>
     <description lang="en_GB">Kodi Manager is a dashboard you open in a browser on your phone or computer. It shows your skin, players and helper add-ons at a glance; lets you search and edit add-on settings with a backup before every change; keeps checkpoints you can restore and undo; reads Kodi's log; and opens Kodi's own Install from zip file dialog on the TV. Optional: cached rows keep a copy of slow add-on folders so home-screen widgets load instantly. It only listens on this device until you turn on Allow LAN access, and needs an access token.</description>
-    <disclaimer lang="en_GB">Changes are only made when you turn on Enable writes. Use it on a trusted home network only; the dashboard does not use HTTPS.</disclaimer>
+    <disclaimer lang="en_GB">Dashboard edits require Enable writes. You can allow voice search on this device separately. Use the dashboard only on a trusted home network because it uses HTTP.</disclaimer>
     <news>0.7.46 adds an optional on-device voice search permission for profiles with dashboard writes off. Full history: CHANGELOG.md on the project website.</news>
     <platform>all</platform>
     <license>MIT</license>
