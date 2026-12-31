@@ -5,6 +5,7 @@
     <setting id="enabled" type="bool" label="32001" default="true"/>
     <setting id="allow_lan" type="bool" label="32004" default="false"/>
     <setting id="write_enabled" type="bool" label="32005" default="false"/>
+    <setting id="allow_local_voice" type="bool" label="32023" default="false"/>
     <setting id="port" type="number" label="32003" default="8765"/>
     <setting id="auth_token" type="text" label="32006" default="" option="hidden"/>
   </category>

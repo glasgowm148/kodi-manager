@@ -355,6 +355,17 @@ class RequestHandler(BaseHTTPRequestHandler):
             return
         self.route_api(method, path)
 
+    def _require_write(self, name):
+        config = self.state.config
+        if config.get("write_enabled"):
+            return
+        # Use the connected peer, never Host or a forwarding header. Voice is
+        # still a write: it opens Search and records the term in this profile.
+        if (name == "search_voice" and config.get("allow_local_voice") is True
+                and is_loopback(self.client_address[0])):
+            return
+        raise WriteRefused("Write Mode is disabled")
+
     def route_api(self, method, path):
         found = None
         for route_method, pattern, name, needs_write, value_code in self.route_table:
@@ -370,15 +381,15 @@ class RequestHandler(BaseHTTPRequestHandler):
         match, name, needs_write, value_code = found
         try:
             self._check_context()
-            if needs_write and not self.state.config.get("write_enabled"):
-                raise WriteRefused("Write Mode is disabled")
+            if needs_write:
+                self._require_write(name)
             if method in ("POST", "PATCH"):
                 self.body()  # Validate framing before even handlers that take no body fields.
                 self._check_context()
                 if not self._auth(path):
                     return
-                if needs_write and not self.state.config.get("write_enabled"):
-                    raise WriteRefused("Write Mode is disabled")
+                if needs_write:
+                    self._require_write(name)
                 try:
                     from .tvos_storage import require_active
                 except ImportError:

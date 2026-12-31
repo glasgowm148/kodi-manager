@@ -136,8 +136,9 @@ Preserve my other MCP servers and settings. Target only my specified TV
 and never interrupt playback. Enable only writes needed for setup;
 finish with write mode and provider browsing off.
 If I ask for Bingie voice search, check for Manager 0.7.43 or newer and
-a successful identity check before setup. Explain that voice needs write
-access and leave it off unless I explicitly opt in.
+a successful identity check before setup. In 0.7.46 or later, offer the
+on-device voice permission while leaving general writes off. Older versions
+require general writes. Explain the difference and ask before enabling either.
 Continue both setup stages in this conversation, waiting for my replies
 whenever information or permission is needed.
 ```

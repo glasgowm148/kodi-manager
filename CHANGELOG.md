@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.46 — unreleased
+
+- Profiles can allow authenticated voice search from the same device while keeping dashboard edits off. This option starts off. Existing write permissions are unchanged.
+
 ## 0.7.45 — 2026-12-31
 
 - Fix first installation through File Manager. The repository lists both index files so Kodi can fetch updates without a restart. Repository 1.0.1 checks the index and packages with SHA-256.

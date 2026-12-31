@@ -42,6 +42,7 @@ class StatusRoutes(RequestHandler):
             "Kodi version": self.state.kodi.get_kodi_version(),
             "server": {"host": self.state.config.get("host"), "port": self.state.config.get("port")},
             "write_enabled": self.state.config.get("write_enabled"),
+            "allow_local_voice": self.state.config.get("allow_local_voice", False),
             "allow_lan": self.state.config.get("allow_lan"),
             "active_skin": self.state.kodi.get_active_skin(),
             "current_time": time.strftime("%Y-%m-%dT%H:%M:%S"),

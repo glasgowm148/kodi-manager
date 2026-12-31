@@ -227,10 +227,17 @@ See [widget cache](widget-cache.md) for how skins use these rows.
 Searches are kept per Kodi profile (newest first, 50 at most, repeats moved to the top) in
 `addon_data/service.kodi.addonadmin/search_history.json`.
 
+In 0.7.46 and later, **Allow voice search on this device when writes are off** lets an
+authenticated local helper call `POST /api/search/voice` while the dashboard stays read-only.
+This per-profile setting defaults to off. It accepts only loopback connections and still requires
+the current profile’s token. It opens Search and saves the query in that profile. Removing
+history, other writes and voice requests from another device still require **Enable writes**.
+The status endpoint returns both `write_enabled` and `allow_local_voice`.
+
 | Method and path | Writes | Request | Response `data` |
 |---|---|---|---|
 | `POST /api/identity/proof` | read, no token | `{"nonce": "<32–128 lowercase hex>"}` | `{proof, version}`: `proof` is hex HMAC-SHA256 with the Manager token as key over `kodi-manager-identity-v1:` + nonce. Lets a client on the TV confirm it reached this Kodi Manager before sending the token; use a fresh random nonce each time. |
-| `POST /api/search/voice` | yes | `{"query": "the traitors"}` | `{opened: true, query, how}` (`how` is `bingie`, or the TMDb Helper add-on used) or `{opened: false, reason}` (`empty_query`, `no_search_handler`). Puts the text into the running skin's search as if typed there and records it. Bingie: its search window with `Skin.String(CustomSearchTerm)`; other skins: a TMDb Helper search in Videos. For a voice helper app on the TV. |
+| `POST /api/search/voice` | yes or local voice permission | `{"query": "the traitors"}` | `{opened: true, query, how}` (`how` is `bingie`, or the TMDb Helper add-on used) or `{opened: false, reason}` (`empty_query`, `no_search_handler`). Puts the text into the running skin's search as if typed there and records it. Bingie: its search window with `Skin.String(CustomSearchTerm)`; other skins: a TMDb Helper search in Videos. For a voice helper app on the TV. |
 | `GET /api/search/history` | – | – | `{entries[{query, at}]}` |
 | `POST /api/search/history/remove` | yes | `{"query": "…"}` or `{"all": true}` | `{removed}` |
 

@@ -25,6 +25,15 @@ class FakeAddon:
 
 
 class ServiceConfigTests(unittest.TestCase):
+    def test_device_voice_permission_is_independent_and_defaults_off(self):
+        addon = FakeAddon("false")
+        with tempfile.TemporaryDirectory() as folder, patch.object(service_config, "translate", return_value=folder):
+            self.assertFalse(service.load_config(addon)["allow_local_voice"])
+            addon.settings["allow_local_voice"] = "true"
+            config = service.load_config(addon)
+            self.assertTrue(config["allow_local_voice"])
+            self.assertFalse(config["write_enabled"])
+
     def test_explicit_write_setting_overrides_legacy_installer_seed(self):
         for current, legacy, expected in (("false", True, False), ("true", False, True)):
             with self.subTest(current=current), tempfile.TemporaryDirectory() as folder:

@@ -81,3 +81,7 @@ msgstr ""
 msgctxt "#32022"
 msgid "Advanced"
 msgstr ""
+
+msgctxt "#32023"
+msgid "Allow voice search on this device when writes are off"
+msgstr ""

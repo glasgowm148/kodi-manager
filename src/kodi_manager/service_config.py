@@ -27,7 +27,7 @@ def _bool(v):
 
 # Boolean settings are read through Kodi's typed settings API when it exists
 # (Kodi 20+); getSetting's text form is the fallback for older Kodi and fakes.
-BOOL_KEYS = frozenset(("enabled", "shield_exit_workaround", "allow_lan", "write_enabled",
+BOOL_KEYS = frozenset(("enabled", "shield_exit_workaround", "allow_lan", "write_enabled", "allow_local_voice",
                        "widget_cache_auto", "delete_installer_result_after_first_login"))
 
 
@@ -99,6 +99,7 @@ def load_config(addon):
         "port": parse_int(get("port", str(DEFAULT_PORT)), DEFAULT_PORT, 1, 65535),
         "allow_lan": allow_lan,
         "write_enabled": _bool(get("write_enabled", "false")),
+        "allow_local_voice": _bool(get("allow_local_voice", "false")),
         "auth_token": token,
         "log_level": get("log_level", "info"),
         "backup_retention": parse_int(get("backup_retention", "20"), 20, 1, 1000),
