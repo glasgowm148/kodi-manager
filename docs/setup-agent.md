@@ -45,12 +45,13 @@ or JSON editing tasks. Ask only for missing connection information or unavoidabl
 
 1. Check for an existing Manager installation and inspect its version/profile before replacing it.
    Preserve local changes and create an appropriate private backup for an authorized upgrade.
-2. Download `service.kodi.addonadmin-0.7.43.zip` and `SHA256SUMS` from the release's Assets at
-   [v0.7.43](https://github.com/glasgowm148/kodi-manager/releases/tag/v0.7.43). Verify the ZIP checksum.
+2. Download `service.kodi.addonadmin-0.7.45.zip` and `SHA256SUMS` from the release's Assets at
+   [v0.7.45](https://github.com/glasgowm148/kodi-manager/releases/tag/v0.7.45). Verify the ZIP checksum.
    GitHub's Source code ZIP, Python wheel and tar.gz cannot be installed through Kodi.
-   nvidia-MCP users can instead export its pinned older bundle (currently 0.7.23) with
+   nvidia-MCP users can instead export the version bundled with their installation using
    `nvidia-mcp --export-manager DIRECTORY`. That command checks the ZIP itself and creates no
-   `SHA256SUMS`, so skip the check below. Never install it over a newer Manager.
+   `SHA256SUMS`, so skip the check below. Check the exported version before installation.
+   Never install it over a newer Manager. Bingie voice input requires Manager 0.7.43 or newer.
 3. Transfer the verified ZIP to a Kodi-accessible folder using authorized ADB, a mounted share or
    local storage. Use only the configured device, not a LAN scan. Give the user the exact folder and
    file name to select. If no transfer route is available, explain the specific manual copy needed.
@@ -65,7 +66,7 @@ to that asset's filename. A missing entry or mismatched digest means stop and do
 import hashlib
 from pathlib import Path
 
-name = "service.kodi.addonadmin-0.7.43.zip"
+name = "service.kodi.addonadmin-0.7.45.zip"
 entries = [line.split() for line in Path("SHA256SUMS").read_text().splitlines() if line.strip()]
 matches = [parts[0] for parts in entries if len(parts) == 2 and parts[1] == name]
 if len(matches) != 1:
