@@ -74,8 +74,10 @@ Add these to a cached path:
 ## What every cached row gets
 
 - **View more.** A final item that opens the add-on's full, paged list. It appears whenever the
-  add-on offered another page, and always for known list routes. It uses the add-on's own Next page
-  artwork.
+  add-on offers another page or has a known list route. This includes movie and TV watchlists,
+  recommendations and TMDb Helper watch history. A recent POV watchlist preview opens the
+  standard watchlist with your display settings. Continue Watching and Next Episodes keep their
+  resume shortcuts.
 - **Background refresh.** Rows refresh one at a time, never during playback:
 
   | Row type | Refreshed |

@@ -133,7 +133,7 @@ def _clamp_pages(value):
 
 
 def is_list_row(source):
-    """Known movie/show list routes (not progress rows, seasons or episodes).
+    """Movie/show lists with a browseable directory behind the row.
 
     ``build_*_list`` routes are shared by POV and the Fen family; TMDb Helper
     lists are its widget rows. Other add-ons are recognised from their own
@@ -142,6 +142,13 @@ def is_list_row(source):
     parsed = urlsplit(source)
     query = parse_qs(parsed.query)
     if is_progress(source):
+        # Refresh frequency and availability of a full list are independent.
+        # Continue watching and next episodes have no matching poster grid.
+        route = {key: values[0] for key, values in query.items() if len(values) == 1}
+        if parsed.netloc in TMDB_HELPERS and route.get("tmdb_type") in ("movie", "tv"):
+            return route.get("info") in ("trakt_history", "trakt_recommendations", "trakt_watchlist")
+        if parsed.netloc == "plugin.video.pov" and route.get("mode") in ("build_movie_list", "build_tvshow_list"):
+            return route.get("action") in ("trakt_watchlist", "trakt_watchlist_lists", "trakt_recommendations")
         return False
     if query.get("mode", [""])[0] in _LIST_MODES:
         return True
@@ -152,7 +159,9 @@ def is_list_row(source):
 
 def default_pages(source):
     """Known list routes show about 20 items per page; read two so rows are not sparse."""
-    return 2 if is_list_row(source) and urlsplit(source).netloc not in TMDB_HELPERS else 1
+    if is_progress(source) or urlsplit(source).netloc in TMDB_HELPERS:
+        return 1
+    return 2 if is_list_row(source) else 1
 
 
 def view_more_url(source, has_more=False):
@@ -166,8 +175,14 @@ def view_more_url(source, has_more=False):
     parsed = urlsplit(source)
     if parsed.netloc in TMDB_HELPERS:
         pairs = [(k, v) for k, v in parse_qsl(parsed.query, keep_blank_values=True) if k != "widget"]
-        return urlunsplit((parsed.scheme, parsed.netloc, parsed.path, urlencode(pairs), ""))
-    return source
+    elif parsed.netloc == "plugin.video.pov" and parse_qs(parsed.query).get("action") == ["trakt_watchlist_lists"]:
+        # The recent/random preview always stops at 40, even outside a widget.
+        # Use the standard watchlist directory with the user's display settings.
+        pairs = [(k, "trakt_watchlist" if k == "action" else v)
+                 for k, v in parse_qsl(parsed.query, keep_blank_values=True) if k != "new_page"]
+    else:
+        return source
+    return urlunsplit((parsed.scheme, parsed.netloc, parsed.path, urlencode(pairs), ""))
 
 
 def row_options(query):

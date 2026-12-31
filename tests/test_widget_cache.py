@@ -513,6 +513,38 @@ def test_list_rows_get_view_more_and_default_pages():
     assert wc.row_options(parse_qs(urlsplit(wc.cache_url(MOVIES)).query)) == (2, False)
 
 
+@pytest.mark.parametrize("media", ["movie", "tv"])
+@pytest.mark.parametrize("info", ["trakt_history", "trakt_watchlist", "trakt_recommendations"])
+def test_personal_helper_rows_open_the_list_and_keep_fast_refresh(info, media):
+    directory = f"plugin://plugin.video.tmdb.bingie.helper/?info={info}&tmdb_type={media}&genres=comedy"
+    row = directory + "&widget=true"
+    assert wc.view_more_url(row) == directory
+    assert wc.default_pages(row) == 1 and wc.ttl_for(row) == wc.TTL_PROGRESS
+
+
+@pytest.mark.parametrize("mode", ["build_movie_list", "build_tvshow_list"])
+def test_watchlist_preview_opens_full_directory(mode):
+    prefix = f"plugin://plugin.video.pov/?mode={mode}&action="
+    source = prefix + "trakt_watchlist_lists&new_page=recent&name=Films+%26+shows"
+    directory = prefix + "trakt_watchlist&name=Films+%26+shows"
+    assert wc.view_more_url(source) == directory
+    for row in (source, directory, prefix + "trakt_recommendations"):
+        assert wc.default_pages(row) == 1 and wc.ttl_for(row) == wc.TTL_PROGRESS
+        assert wc.view_more_url(row) == (directory if row == source else row)
+
+
+@pytest.mark.parametrize("row", [
+    CONTINUE,
+    "plugin://plugin.video.pov/?mode=build_movie_list&action=in_progress_movies",
+    "plugin://plugin.video.pov/?mode=build_tvshow_list&action=in_progress_tvshows",
+    "plugin://plugin.video.tmdb.bingie.helper/?info=trakt_history&tmdb_type=episode&widget=true",
+    "plugin://plugin.video.tmdb.bingie.helper/?info=trakt_ondeck&tmdb_type=tv&widget=true",
+    "plugin://plugin.video.other/?mode=build_movie_list&action=trakt_watchlist_lists&new_page=recent",
+])
+def test_resume_and_unrelated_rows_do_not_gain_personal_list_links(row):
+    assert wc.view_more_url(row, has_more=True) is None
+
+
 def test_render_hides_watched_on_request_and_appends_view_more():
     files = wc.fetch(PagedRPC(pages=1), MOVIES)
     plugin = FakePlugin()
@@ -549,6 +581,21 @@ def test_genre_filter_keeps_unclassified_items_and_fills_row_before_limit():
               exclude_genres=("family", "kids"), hide_watched=True, limit=3, view_more=MOVIES)
     assert [li.label for _, li, _ in plugin.items] == ["Unclassified", "Crime film", "View more"]
     assert plugin.items[1][0] == files[2]["file"]
+
+
+def test_watchlist_reserves_last_slot_even_if_preview_has_no_next_page(tmp_path, monkeypatch):
+    row = "plugin://plugin.video.pov/?mode=build_movie_list&action=trakt_watchlist_lists&new_page=recent"
+    files = listing(*[f"Film {i}" for i in range(40)])["result"]["files"][:-1]
+    rpc = FakeRPC(None)
+    xbmc, gui, plugin, vfs = kodi_modules(tmp_path, rpc)
+    wc.WidgetCache(str(tmp_path)).save(row, files, more=False)
+    monkeypatch.setattr(wc, "configured_row_limit", lambda: 40)
+    url = wc.cache_url(row, reload=False)
+    wc.serve(["x", "1", "?" + urlsplit(url).query], xbmc, gui, plugin, vfs)
+    assert len(plugin.items) == 40 and not rpc.calls
+    path, item, folder = plugin.items[-1]
+    assert folder and item.label == "View more"
+    assert path == "plugin://plugin.video.pov/?mode=build_movie_list&action=trakt_watchlist"
 
 
 def test_filtered_view_more_keeps_preferences_and_shows_entire_cached_list(tmp_path, monkeypatch):

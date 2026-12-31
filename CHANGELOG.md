@@ -2,6 +2,7 @@
 
 ## 0.7.46 — unreleased
 
+- Cached movie and TV watchlists, recommendations and TMDb Helper watch history now include **View more**. Recent POV watchlist previews open the full watchlist.
 - Profiles can allow authenticated voice search from the same device while keeping dashboard edits off. This option starts off. Existing write permissions are unchanged.
 
 ## 0.7.45 — 2026-12-31
