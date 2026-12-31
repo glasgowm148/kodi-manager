@@ -11,7 +11,7 @@ Users install `repository.kodi-manager.zip` once, then install Kodi Manager from
 - The repository installer, also listed in `addons.xml` so Kodi can update it.
 - The newest published service ZIP, including releases marked prerelease, with its metadata and artwork.
 - Older checksummed release ZIPs, so devices with a cached index can still download their selected version.
-- `addons.xml.sha256`, a change indicator for Kodi's repository refresh.
+- `addons.xml.sha256`, the SHA-256 digest Kodi checks before reading the index.
 - `.sha256` sidecars for every repository and service ZIP, used by Kodi's package verifier.
 
 The builder checks the ZIP against the release's `SHA256SUMS`, checks its ID/version/layout,
@@ -31,6 +31,10 @@ and selecting the highest version prevent an older release event from downgradin
 
 The GitHub repository's **Settings → Pages → Source** must be **GitHub Actions**. Workflow permissions
 are limited to reading contents in the build job and Pages/OIDC deployment in the deploy job.
+The source page lists both the index and checksum as plain filename links on separate lines.
+Kodi caches this directory when a user selects the ZIP. Omitting either link can block the
+first refresh until Kodi restarts. The website check protects this install path.
+
 No separate hosting token is required. The release workflow's normal `GITHUB_TOKEN` does not
 trigger another workflow via a release event; `workflow_run` handles this instead.
 

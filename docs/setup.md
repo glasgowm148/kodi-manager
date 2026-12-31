@@ -55,6 +55,11 @@ If you only want the browser dashboard, follow the remote-control steps below.
   - Open **Services → Kodi Manager → Install**.
   - Accept the dependency list if shown, then wait for **Kodi Manager installed**.
 
+If you previously saw **Could not connect to repository** immediately after installing the ZIP,
+restart Kodi once to clear its saved directory listing. Open **My add-ons → Add-on repository**,
+highlight **Kodi Manager Repository (preview)** and use **Check for updates** in the context menu.
+Then retry **Install from repository**.
+
 The repository is installed once. Future updates follow Kodi's update settings;
 turn **Auto-update** off on Kodi Manager's add-on information page if you prefer manual updates.
 

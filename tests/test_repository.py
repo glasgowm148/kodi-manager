@@ -59,6 +59,7 @@ def test_kodi_can_resolve_every_package_and_asset(tmp_path):
     assert directory.attrib["minversion"] == "19.0.0"
     assert directory.findtext("info") == base + "addons.xml"
     assert directory.findtext("checksum") == base + "addons.xml.sha256"
+    assert directory.find("checksum").get("verify") == "sha256"
     assert directory.findtext("hashes") == "sha256"
     assert base.startswith("https://")
     second = repo.build(addon, checksums, tmp_path / "second")

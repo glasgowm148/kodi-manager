@@ -1,6 +1,9 @@
 # Changelog
 
-## 0.7.45 (unreleased)
+## 0.7.45 — 2026-12-31
+
+- Fix first installation through File Manager. The repository lists both index files so Kodi can fetch updates without a restart. Repository 1.0.1 checks the index and packages with SHA-256.
+- This preview includes the changes since 0.7.42. Android voice clients can verify Manager before sending their token. Voice still requires explicit write access. Idle widgets stop polling, skin restores batch their changes, and existing settings and backups remain usable.
 
 - New add-on and stack snapshots store a SHA-256 checksum of each folder's file names and contents. Restore checks every included folder before creating undo snapshots or changing live settings. Existing backups without checksums remain readable.
 - Treat Windows socket aborts during a request body read as incomplete requests, preserving the same deadline and write checks.

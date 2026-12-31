@@ -3,7 +3,7 @@
   <extension point="xbmc.addon.repository">
     <dir minversion="19.0.0">
       <info>https://glasgowm148.github.io/kodi-manager/addons.xml</info>
-      <checksum>https://glasgowm148.github.io/kodi-manager/addons.xml.sha256</checksum>
+      <checksum verify="sha256">https://glasgowm148.github.io/kodi-manager/addons.xml.sha256</checksum>
       <datadir zip="true">https://glasgowm148.github.io/kodi-manager/</datadir>
       <hashes>sha256</hashes>
     </dir>
