@@ -27,6 +27,12 @@ If you already have a customized Manager installation, [back it up](recovery.md)
 
 If you only want the browser dashboard, follow the remote-control steps below.
 
+**Already have the [Bingie repository](https://glasgowm148.github.io/skin.bingie/)?**
+Install **Services → Kodi Manager** from that repository or choose **Install Kodi Manager**
+in **Skin settings → Companion setup** on Bingie 2.0.2.29 or 2.1.0.17 beta and later.
+Then skip to [Enable dashboard access](#3-enable-dashboard-access). If you only want
+[on-device voice search](https://glasgowm148.github.io/skin.bingie/voice/), leave LAN access off.
+
 ## 1. Add the download source — inside Kodi
 
 - **Open the source dialog.**

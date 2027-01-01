@@ -68,6 +68,10 @@ It asks which TV you have and explains how to find its IP address.
 
 ## Quick start
 
+**Already using [Bingie Experience](https://github.com/glasgowm148/skin.bingie#install)?**
+Open **Skin settings → Companion setup → Install Kodi Manager**. You can use the same Bingie
+source for both Kodi add-ons. For browser access, continue at [Enable dashboard access](docs/setup.md#3-enable-dashboard-access).
+
 Choose how you want to use Kodi Manager:
 
 - **With an AI assistant**
