@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/images/banner.svg" alt="Kodi Manager : Understand your setup. Shape your Kodi experience." width="100%">
+  <img src="docs/images/banner.svg" alt="Kodi Manager dashboard and Python library" width="100%">
 </p>
 
 <p align="center">
@@ -9,168 +9,127 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-c4b5fd?style=flat-square" alt="MIT license"></a>
 </p>
 
-<p align="center"><a href="https://glasgowm148.github.io/kodi-manager/"><strong>Website &amp; practical guides</strong></a></p>
+Search Kodi add-on settings from your phone or computer, see which player handles a title and restore a previous configuration. The dashboard runs inside Kodi. You can use it with any skin and a browser on your home network.
 
-<p align="center">
-  <a href="#what-you-can-do">Features</a> ·
-  <a href="#quick-start">Quick start</a> ·
-  <a href="#one-prompt-for-both">Agent setup prompt</a> ·
-  <a href="#questions">Questions</a> ·
-  <a href="#documentation">Documentation</a>
-</p>
-
-**Manage Kodi from your browser.** Search add-on settings, diagnose problems and restore backups
-from your phone or computer. Kodi Manager also covers playback routing and home-screen rows.
-Use the dashboard on its own or with [nvidia-MCP](https://github.com/glasgowm148/nvidia-MCP).
-
-**Set up with an agent:** [Copy the guided setup prompt](#one-prompt-for-both).
-It asks which TV you have and explains how to find its IP address.
-
-![Kodi Manager overview with six device and service status cards](docs/images/dashboard.png)
-
-*Captured with synthetic demo data. No personal accounts, watch history or TV screenshots are included.*
-
-<details>
-<summary><strong>Watch: find an add-on setting (45-second demo)</strong></summary>
-
-![Captioned Kodi Manager walkthrough: search for quality, open the matching add-on and compare the saved value with its default](docs/media/settings-demo.gif)
-
-[Download the shareable MP4](https://github.com/glasgowm148/kodi-manager/raw/refs/heads/main/docs/media/settings-demo.mp4) · [Text walkthrough and captions](docs/demo.md)
-
-*Silent, edited capture of the real dashboard using synthetic data in view-only mode. No TV was connected.*
-
-</details>
-
-> [!NOTE]
-> Preview software. Targets Kodi 19+; cached rows need Kodi 20+. Live use is on one customized
-> NVIDIA Shield. The current public ZIP and other hardware still need live validation;
-> see [compatibility](docs/compatibility.md).
-
-## What you can do
-
-- Start with current issues and direct tasks for add-ons, home rows, playback, accounts and recovery.
-- Inspect playback, memory, connection checks, account status and seven-day trends.
-- Understand add-on purposes and dependencies, then edit supported settings with backups.
-- Keep masked 24-hour logs across restarts, with grouped issues, explanations and recurrence after review.
-- Trace the playback pipeline from skin and metadata helper to selected player.
-- Create configuration checkpoints, restore them and undo restores.
-- Serve optional [cached home-screen rows](docs/widget-cache.md).
-- Preview and apply home layouts for reviewed Bingie / Skin Shortcuts sources.
-
-<details>
-<summary><strong>See the playback pipeline</strong></summary>
-
-![Playback pipeline showing the interface, metadata helper, playback provider and routing evidence](docs/images/pipeline.png)
-
-*Synthetic example: Bingie -> TMDb Bingie Helper -> POV. Detected relationships are separate from account authentication.*
-
-</details>
+[Quick start](#quick-start) · [What you can do](#what-you-can-do) · [Agent setup](#one-prompt-for-both) · [Troubleshooting](docs/troubleshooting.md) · [Guides](https://glasgowm148.github.io/kodi-manager/)
 
 ## Quick start
 
-**Already using [Bingie Experience](https://github.com/glasgowm148/skin.bingie#install)?**
-Open **Skin settings → Companion setup → Install Kodi Manager**. You can use the same Bingie
-source for both Kodi add-ons. For browser access, continue at [Enable dashboard access](docs/setup.md#3-enable-dashboard-access).
+**Using Bingie Experience?** Go to **Skin settings → Companion setup → Install Kodi Manager**. Confirm the install, then skip to [Open the dashboard](#open-the-dashboard). You can also find it under **Services** in the [Bingie repository](https://github.com/glasgowm148/skin.bingie#install). You only need one repository.
 
-Choose how you want to use Kodi Manager:
+### Install on any skin
 
-- **With an AI assistant**
-  - Give your agent [one prompt for both](#one-prompt-for-both).
-  - It sets up nvidia-MCP first, then installs and connects Kodi Manager.
-  - The agent explains how to find your IP and prepare the TV, then waits for your replies.
-
-- **With a browser only**
-  - Follow the [TV remote setup steps](docs/setup.md#1-add-the-download-source--inside-kodi).
-  - Add the repository inside Kodi, install Kodi Manager, then sign in from your phone or computer.
-  - No agent, debugging or Python installation is needed.
-
-### One prompt for both
-
-Use an assistant that can run commands, edit files and use local MCP tools on your computer.
-Have Kodi installed, keep your TV remote handy, and connect the TV and computer to the same home network.
-
-- **Copy and paste.**
-  - Expand **Show the setup prompt to copy** below and copy the whole text box into your agent.
-  - No editing is needed. **You do not need to know the TV's IP address yet.**
-- **Follow the conversation.**
-  - The agent asks which TV you have, then explains the relevant settings and IP-address menus.
-  - Reply after each step. It waits for missing details and permission prompts before continuing.
-  - One prompt starts the setup; you will still answer questions and use the TV remote when needed.
-
-<details>
-<summary><strong>Show the setup prompt to copy</strong></summary>
+Use the following File Manager source if you don’t already have the Bingie repository.
 
 ```text
-Help me set up nvidia-MCP on this computer, then install and connect
-Kodi Manager on my TV:
-https://github.com/glasgowm148/nvidia-MCP
-https://github.com/glasgowm148/kodi-manager
+https://glasgowm148.github.io/kodi-manager/
+```
 
-Read nvidia-MCP's docs/agent-setup.md and docs/companion.md first.
-If not already known, first ask which TV/device I use. Do not assume I
-know its IP address or have enabled debugging. Ask one short question
-at a time. Explain the exact menus for my device, what to select and
-what information to read back. Guide my device's TV preparation, including
-debugging where applicable, finding its IP and enabling Kodi HTTP control.
-For Apple TV, use the separate tvOS instructions. If a menu differs,
-ask what I see. Wait for my reply before moving to the next TV step.
-Do not invent connection details or scan my network.
-Ask for the IP address on its own and wait for my answer. Only then ask
-about a required port in a separate reply. Never request the IP and port
-together, even as an optional extra. Ask about Kodi's HTTP port and any
-Wireless debugging pairing port in separate replies too. Reuse details
-I have already supplied.
+1. In Kodi, open **Settings → File manager → Add source → None**, enter the URL and name it **Kodi Manager**.
+2. Go to **Add-ons → Install from zip file → Kodi Manager → repository.kodi-manager.zip**. If prompted, enable **Unknown sources** for this step and turn it off once the repository installs.
+3. Open **Install from repository → Kodi Manager Repository (preview) → Services → Kodi Manager → Install**.
 
-Once TV preparation is ready:
-1. Install and configure nvidia-MCP. Verify the actual MCP connection
-   can read my TV and Kodi before continuing.
-2. Install Kodi Manager from https://glasgowm148.github.io/kodi-manager/
-   using Kodi's native installer. Check the installed version first. Reuse a
-   supported installation and back up any customizations before replacing it.
-   Never downgrade to the bundled ZIP without my explicit approval.
-3. Connect the active profile's Manager token privately. You cannot change
-   Kodi Manager's own settings, so ask me to turn on Allow LAN access under
-   Kodi Manager → Configure → Dashboard. Then give me its browser address
-   and verify read-only Manager access.
+### Open the dashboard
 
-Handle computer commands, downloads and supported TV navigation yourself.
-Ask me for details or TV actions your tools cannot obtain or complete.
-Request passwords, tokens and pairing codes only through private input.
-Preserve my other MCP servers and settings. Target only my specified TV
-and never interrupt playback. Enable only writes needed for setup;
-finish with write mode and provider browsing off.
-If I ask for Bingie voice search, check for Manager 0.7.43 or newer and
-a successful identity check before setup. In 0.7.46 or later, offer the
-on-device voice permission while leaving general writes off. Older versions
-require general writes. Explain the difference and ask before enabling either.
-Continue both setup stages in this conversation, waiting for my replies
-whenever information or permission is needed.
+1. In **My add-ons → Services → Kodi Manager → Configure → Dashboard**, turn on **Allow LAN access** for your trusted home network. Leave **Enable writes** off and select **OK**.
+2. On the TV, go to **Add-ons → Video add-ons → Kodi Manager → Open the dashboard on another device**. Kodi will show the address and access token.
+3. Keep Kodi open. On a phone or computer connected to the same network, open the exact address shown and enter the token privately. You should see **Overview**.
+
+![Kodi Manager Overview in a browser with device health, recent issues, playback and service status](docs/images/dashboard.png)
+
+*All dashboard screenshots use demo data.* [Only see Configure?](docs/setup.md#only-configure-is-available) · [Can’t connect?](docs/troubleshooting.md) · [Full setup guide](docs/setup.md)
+
+**Here for [Bingie voice search](https://github.com/glasgowm148/bingie-companion#voice-search)?** You can skip the browser steps and leave LAN access off for voice on the TV. The public 0.7.45 release requires **Enable writes** for voice. Keep your token private.
+
+## What you can do
+
+| What you want to find out | Where to start |
+| --- | --- |
+| Which add-on has a setting I remember? | Search across add-ons by keyword. Open a result to compare the saved value and default. |
+| Why did this title open in that player? | Check the [playback pipeline](docs/images/pipeline.png) from the skin through the metadata helper to the selected player. |
+| Did the same problem happen yesterday? | Review grouped issues, masked logs and seven-day trends. |
+| Can I undo a settings change? | Make a [checkpoint](docs/recovery.md) before editing. You can restore it and undo a restore. |
+| Can I speed up my Home rows? | Try [cached widgets](docs/widget-cache.md) on Kodi 20+. Home layout changes require a reviewed Bingie and Skin Shortcuts combination. |
+
+| See what needs attention | Compare the last seven days |
+| --- | --- |
+| [![Health checks with a playback issue and recent log entries](e2e/tests/__screenshots__/screenshots.spec.js/health-desktop-linux.png)](e2e/tests/__screenshots__/screenshots.spec.js/health-desktop-linux.png) | [![Seven-day trends for memory, streaming services and failing Home rows](e2e/tests/__screenshots__/screenshots.spec.js/trends-desktop-linux.png)](e2e/tests/__screenshots__/screenshots.spec.js/trends-desktop-linux.png) |
+
+[Phone view](e2e/tests/__screenshots__/screenshots.spec.js/overview-phone-linux.png) · [Home row health](e2e/tests/__screenshots__/screenshots.spec.js/row-health-desktop-linux.png) · [Backup history and restore controls](e2e/tests/__screenshots__/screenshots.spec.js/backups-desktop-linux.png)
+
+<details>
+<summary>Watch the 45-second settings search demo</summary>
+
+![Find quality settings across add-ons and compare a saved value to its default](docs/media/settings-demo.gif)
+
+[Download MP4](https://github.com/glasgowm148/kodi-manager/raw/refs/heads/main/docs/media/settings-demo.mp4) · [Walkthrough and captions](docs/demo.md)
+
+This silent demo uses the real dashboard with synthetic data in view-only mode.
+
+</details>
+
+<details>
+<summary>See how Kodi Manager traces playback</summary>
+
+![Example playback path from Bingie through TMDb Bingie Helper to POV](docs/images/pipeline.png)
+
+A detected link shows how playback is routed. Check account status separately.
+
+</details>
+
+## One prompt for both
+
+Use this to set up **[nvidia-MCP](https://github.com/glasgowm148/nvidia-MCP)** on your computer and **Kodi Manager** on your TV. If you only need the browser dashboard, you’re done after [Quick start](#quick-start).
+
+Copy the block into an assistant such as Codex or Claude Code with access to local files, commands and MCP tools. Keep the remote handy. The assistant will show you where to find the TV’s IP address.
+
+<details>
+<summary>Show the setup prompt to copy</summary>
+
+```text
+Set up nvidia-MCP on this computer and Kodi Manager on my TV.
+Clone https://github.com/glasgowm148/nvidia-MCP if needed.
+Follow docs/agent-setup.md and docs/companion.md in that repo.
+
+Ask which TV I use, then walk me through its menus one step at a time.
+Explain how to find the IP address and enable Kodi HTTP control and
+debugging where applicable. Use the tvOS guide for Apple TV. Wait for
+my reply after each step. Ask for the IP on its own, then each required
+port separately. Reuse what I have told you. Never scan my network.
+
+Handle the computer setup, downloads and supported TV navigation.
+Preserve my other MCP servers. Target only this TV and never interrupt
+playback. Use private input for pairing codes, passwords and tokens.
+
+Verify the MCP connection can read the TV and Kodi. Then check for
+Kodi Manager in the active profile. Reuse a supported install. Back up
+customisations before replacement and ask before any downgrade.
+For a fresh install use Kodi’s native installer with the existing Bingie
+repository or the following File Manager source
+https://glasgowm148.github.io/kodi-manager/
+
+Guide me through enabling Allow LAN access in Kodi Manager’s Dashboard
+settings. Connect the active profile privately, verify read-only access
+and give me the browser address. Ask before enabling writes. Leave writes
+and provider browsing off when finished. If I ask for voice search, check
+Manager 0.7.43+ and its identity first. Explain any required permission
+and ask before changing it. Prefer the on-device voice permission if
+available. Keep existing voice settings unless I request a change.
 ```
 
 </details>
 
-Repository installs receive preview updates through Kodi's update settings.
-Use the dashboard on a trusted home network and keep its access token private.
-
-- **Need help?**
-  - [Only Configure is available](docs/setup.md#only-configure-is-available).
-  - [Installation or connection problems](docs/troubleshooting.md).
-  - [Manual/offline ZIP installation](docs/setup-agent.md).
-
 ## Questions
 
-| Question | Answer |
-| --- | --- |
-| Do I need an AI agent or ADB? | The dashboard needs only Kodi and a browser. For assistant control, use the [guided setup prompt](#one-prompt-for-both). |
-| Android boxes / Firestick? | Targets Android TV, Google TV and Android-based Fire OS. Physical validation is pending; Vega OS is unsupported. [Device guide](docs/setup.md#android-tv-and-fire-tv) |
-| Apple TV? | Experimental dashboard, settings, widgets and reviewed skin workflows while Kodi is active. Physical validation is pending. [tvOS guide](docs/apple-tv.md) |
-| Any skin or add-on? | General inspection works across skins; editing depends on the setting adapter and allowed add-ons. Home layout writes require reviewed source hashes. [FAQ](docs/faq.md) |
+**Can I browse without changing anything?** Kodi Manager starts read-only and listens only on the Kodi device. Enabling LAN access lets a browser on your network connect with the current profile’s token. Editing needs a separate **Enable writes** decision. [Permissions and profiles](docs/faq.md)
 
-See the [FAQ](docs/faq.md) for write behavior, profile tokens, removal and support limits;
-[troubleshooting](docs/troubleshooting.md) covers installation and connection failures.
+**Which devices have been tested?** The preview targets Kodi 19+. We tested the [public 0.7.45 ZIP](https://github.com/glasgowm148/kodi-manager/releases/tag/v0.7.45) on an NVIDIA Shield with Kodi 22 RC1. The clean Bingie install, authentication, default write restrictions and local search all passed. See [compatibility](docs/compatibility.md) for the limits of those checks. Android TV, Google TV and Android-based Fire TV use the [same setup](docs/setup.md#android-tv-and-fire-tv). Vega OS is unsupported. [Apple TV](docs/apple-tv.md) is experimental.
+
+**How do updates work?** Repository installs follow Kodi’s auto-update settings and receive preview builds. [Back up a customised installation](docs/recovery.md) before replacing it. For a pinned version, follow the [manual ZIP instructions](docs/setup-agent.md).
 
 <a id="optional-faster-home-screen-rows"></a>
-Optional row caching, its measured results and undo steps are in the [widget cache guide](docs/widget-cache.md).
+
+[Optional faster Home rows and how to undo them](docs/widget-cache.md) · [More questions](docs/faq.md)
 
 ## For developers
 
@@ -181,7 +140,7 @@ Installing the library alone does not install the Kodi service.
 
 ### Verify a checkout
 
-From the repository root, create an isolated environment and run the same checks used by CI:
+From the repository root, create an isolated environment and run the tests and builds below.
 
 ```sh
 python3 -m venv .venv
@@ -190,14 +149,12 @@ python -m pip install --upgrade pip
 python -m pip install -e '.[dev]'
 python -m pytest -q
 ruff check .
+node --test tests/*.js
 python -m build
+python scripts/build_addon.py
 ```
 
-The test suite uses synthetic Kodi files and loopback HTTP fixtures; it does not connect to a TV.
-The build produces a wheel and source archive in `dist/`. To build the installable Kodi service,
-run `python scripts/build_addon.py` and choose `dist/service.kodi.addonadmin-<version>.zip`
-in Kodi's **Install from zip file** menu. Remove `dist/` before a release build if
-you need to ensure that both artifacts were generated by the current checkout.
+The Python tests use synthetic Kodi data and local HTTP fixtures. The UI tests use Node.js. The wheel and source archive are for Python users. To install the service in Kodi, use `dist/service.kodi.addonadmin-<version>.zip`.
 
 ## Practical guides
 
@@ -218,5 +175,5 @@ The [documentation index](docs/README.md) covers all guides.
 | Build an integration | [Python library](docs/library.md) · [HTTP API](docs/api.md) · [Private extensions](docs/extensions.md) |
 
 [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md) · [Security](SECURITY.md) · [MIT license](LICENSE).
-Independent project; not affiliated with the Kodi Foundation, NVIDIA or any add-on author.
+This community project is independent of the Kodi Foundation, NVIDIA and add-on authors.
 You supply your own add-ons and accounts.
