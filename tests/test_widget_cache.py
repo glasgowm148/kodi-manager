@@ -77,6 +77,20 @@ def test_fetch_normalises_listing():
     assert method == "Files.GetDirectory" and params["directory"] == MOVIES and "uniqueid" in params["properties"]
 
 
+def test_bad_optional_metadata_does_not_hide_playable_entries_or_repeat_a_title():
+    reply = listing("First", "Second")
+    files = reply["result"]["files"]
+    files[0].update(art=["invalid"], cast=[None, {"name": "Actor"}])
+    files[1].update(art={"poster": ["invalid"], "thumb": "https://example.org/thumb"})
+    files[-1]["art"] = "invalid"
+    files.insert(1, files[0])
+    rows, more, art = wc.fetch_listing(FakeRPC(reply), MOVIES)
+    assert [row["label"] for row in rows] == ["First", "Second"]
+    assert rows[0]["cast"][0]["name"] == "Actor"
+    assert rows[1]["art"] == {"thumb": "https://example.org/thumb"}
+    assert more and art is None
+
+
 def test_fetch_raises_on_error_so_old_cache_survives():
     with pytest.raises(ValueError):
         wc.fetch(FakeRPC({"error": {"code": -32602}}), MOVIES)
@@ -912,3 +926,61 @@ def test_touch_keeps_the_listing_last_for_the_empty_row_count(tmp_path):
     # Entries an earlier touch() wrote with used_at after the listing still count.
     Path(cache.entry_path(MOVIES)).write_text(json.dumps(dict(legacy, used_at=1000000010.123456), separators=(",", ":")))
     assert metrics.widget_row_counts(str(tmp_path), ttl=wc.ttl_for, now=10 ** 9 + 10)["empty"] == 1
+
+
+@pytest.mark.parametrize("result", [{"files": None}, {"files": "unavailable"}, {"files": [{}]},
+                                     {"files": [{"label": "Next page", "filetype": "directory"}]},
+                                     {"files": [], "limits": {"total": 3}}])
+def test_malformed_progress_response_retains_the_working_row(tmp_path, result):
+    cache = wc.WidgetCache(tmp_path)
+    saved = wc.fetch(FakeRPC(listing("Keep my progress")), CONTINUE)
+    cache.save(CONTINUE, saved, now=100)
+    cache.request(CONTINUE)
+    bumps = []
+    refresher = wc.Refresher(cache, FakeRPC({"result": result}), lambda: False, bumps.append, clock=Clock(200))
+    assert refresher.tick() == 0
+    assert cache.load(CONTINUE)["files"] == saved
+    assert cache.health(CONTINUE)["failures"] == 1
+    assert not bumps
+
+
+def test_legitimate_zero_result_can_clear_progress_when_kodi_omits_files():
+    assert wc.fetch(FakeRPC({"result": {"limits": {"total": 0}}}), CONTINUE) == []
+
+
+def test_cached_bad_playcount_cannot_break_hide_watched():
+    files = wc.fetch(FakeRPC(listing("Unknown", "Watched")), MOVIES)
+    files[0]["playcount"] = "?"
+    files[1]["playcount"] = "1"
+    plugin = FakePlugin()
+    wc.render(SimpleNamespace(), SimpleNamespace(ListItem=FakeListItem), plugin, 1,
+              {"source": MOVIES, "files": files}, hide_watched=True)
+    assert [item[0] for item in plugin.items] == [files[0]["file"]]
+
+
+def test_failed_second_page_cannot_publish_a_partial_listing():
+    responses = iter([listing("Page one"), {"result": {"files": None}}])
+    with pytest.raises(ValueError):
+        wc.fetch(lambda *args: next(responses), MOVIES, pages=2)
+
+
+def test_navigation_changes_refresh_a_row_even_when_the_films_stay_the_same(tmp_path):
+    cache = wc.WidgetCache(tmp_path)
+    files = wc.fetch(FakeRPC(listing('Film')), MOVIES)
+    assert cache.save(MOVIES, files, more=False)
+    assert cache.save(MOVIES, files, more=True)
+    assert cache.save(MOVIES, files, more=True, next_art="image.png")
+    assert not cache.save(MOVIES, files, more=True, next_art="image.png")
+    assert cache.save(MOVIES, files, more=False)
+
+
+@pytest.mark.parametrize("resume", [{"position": 12, "total": "0"}, {"position": "NaN", "total": 10},
+                                    {"position": "Infinity", "total": 10}, ["bad"]])
+def test_bad_resume_point_does_not_interrupt_cached_row(resume):
+    files = wc.fetch(FakeRPC(listing("Broken", "Playable")), MOVIES)
+    files[0]["resume"] = resume
+    plugin = FakePlugin()
+    wc.render(SimpleNamespace(), SimpleNamespace(ListItem=FakeListItem), plugin, 1,
+              {"source": MOVIES, "files": files, "content": "movies"})
+    assert plugin.ended and len(plugin.items) == 2
+    assert "watchedprogress" not in plugin.items[0][1].props

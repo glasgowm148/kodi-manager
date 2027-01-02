@@ -17,6 +17,7 @@ Only stdlib imports at module level: this runs in every widget invocation.
 """
 import hashlib
 import json
+import math
 import os
 import re
 import time
@@ -288,26 +289,36 @@ def _next_page(item):
 
 
 def _unwrap_image(value):
-    if isinstance(value, str) and value.startswith("image://"):
+    if not isinstance(value, str):
+        return ""
+    if value.startswith("image://"):
         return unquote(value[8:]).rstrip("/")
     return value
+
+
+def _artwork(item):
+    art = item.get("art")
+    if not isinstance(art, dict):
+        return {}
+    return {key: _unwrap_image(value) for key, value in art.items() if isinstance(value, str) and value}
 
 
 def normalise(files):
     out = []
     for item in files:
-        if not isinstance(item, dict) or not item.get("file") or _next_page(item):
+        if (not isinstance(item, dict) or not isinstance(item.get("file"), str)
+                or not item["file"].strip() or _next_page(item)):
             continue
         item = dict(item)
-        art = {k: _unwrap_image(v) for k, v in (item.get("art") or {}).items() if v}
+        art = _artwork(item)
         for key in ("thumbnail", "fanart"):
-            if item.get(key):
-                art.setdefault("thumb" if key == "thumbnail" else key, _unwrap_image(item.pop(key)))
-            else:
-                item.pop(key, None)
+            image = _unwrap_image(item.pop(key, None))
+            if image:
+                art.setdefault("thumb" if key == "thumbnail" else key, image)
         item["art"] = art
         if isinstance(item.get("cast"), list):
-            item["cast"] = [dict(c, thumbnail=_unwrap_image(c.get("thumbnail", ""))) for c in item["cast"][:MAX_CAST]]
+            item["cast"] = [dict(c, thumbnail=_unwrap_image(c.get("thumbnail")))
+                            for c in item["cast"][:MAX_CAST] if isinstance(c, dict)]
         out.append({k: v for k, v in item.items() if v not in (None, "", [], {})})
         if len(out) >= MAX_ITEMS:
             break
@@ -345,20 +356,32 @@ def fetch_listing(jsonrpc, source, pages=1):
     partial refresh cannot replace the last complete listing. ``has_more`` says the add-on offered another page.
     """
     current, out, more, art = validate_source(source), [], False, None
+    seen = set()
     for _page in range(_clamp_pages(pages)):
         reply = jsonrpc("Files.GetDirectory", {"directory": current, "media": "video", "properties": FIELDS})
         if not isinstance(reply, dict) or reply.get("error") or not isinstance(reply.get("result"), dict):
             raise ValueError("Source directory could not be read")
-        files = reply["result"].get("files")
-        files = files if isinstance(files, list) else []
-        seen = {item["file"] for item in out}
-        out.extend(item for item in normalise(files) if item["file"] not in seen)
+        result = reply["result"]
+        limits = result.get("limits")
+        total = limits.get("total") if isinstance(limits, dict) else None
+        # Kodi can omit files on a confirmed zero-result listing. Treat a
+        # malformed page as a failed refresh, never as "finished watching".
+        files = result.get("files", [] if total == 0 else None)
+        if not isinstance(files, list) or (not files and total not in (None, 0)):
+            raise ValueError("Invalid source directory listing")
+        page = normalise(files)
         nxt = [item for item in files if isinstance(item, dict) and _next_page(item)]
         current = _next_page_url(source, current, nxt[0]) if len(nxt) == 1 else None
+        if files and not page and not current:
+            raise ValueError("Source directory has no usable entries")
+        for item in page:
+            if item["file"] not in seen:
+                seen.add(item["file"])
+                out.append(item)
         more = bool(current)
         if nxt and not art:
-            item_art = nxt[0].get("art") or {}
-            art = _unwrap_image(item_art.get("thumb") or item_art.get("icon") or nxt[0].get("thumbnail") or "") or None
+            item_art = _artwork(nxt[0])
+            art = item_art.get("thumb") or item_art.get("icon") or _unwrap_image(nxt[0].get("thumbnail")) or None
         if not current or len(out) >= MAX_ITEMS:
             break
     return out[:MAX_ITEMS], more, art
@@ -426,13 +449,14 @@ class WidgetCache:
         digest = _digest(files)
         if used_at is None:
             used_at = now if old is None else self.used_at(old, self._mtime(self.entry_path(source)))
-        self.record_success(source)
         self._write(self.entry_path(source), {"source": source, "fetched_at": now, "used_at": used_at,
                                               "digest": digest,
                                               "pages": _clamp_pages(pages), "more": bool(more),
                                               "next_art": next_art,
                                               "content": content_for(source, files), "files": files})
-        return old is None or old.get("digest") != digest
+        self.record_success(source)
+        return (old is None or old.get("digest") != digest or bool(old.get("more")) != bool(more)
+                or old.get("next_art") != next_art)
 
     def health(self, source):
         try:
@@ -627,7 +651,20 @@ _INFO_KEYS = {"title": "title", "year": "year", "mpaa": "mpaa", "plot": "plot", 
               "studio": "studio", "country": "country", "tag": "tag"}
 
 
-def _set_info(xbmc, li, item, kind):
+def _positive_number(value):
+    if isinstance(value, bool):
+        return 0
+    try:
+        number = float(value)
+    except (TypeError, ValueError, OverflowError):
+        return 0
+    if not math.isfinite(number) or number <= 0:
+        return 0
+    # Legacy Kodi stores integer seconds as strings such as "30".
+    return int(number) if number.is_integer() else number
+
+
+def _set_info(xbmc, li, item, kind, resume):
     """JSON-RPC item fields to ListItem metadata on Kodi 19 and 20+ (see kodi_compat)."""
     try:
         from .kodi_compat import set_video_info
@@ -647,7 +684,7 @@ def _set_info(xbmc, li, item, kind):
         except (TypeError, ValueError):
             rating = None
     unique_ids = item.get("uniqueid") if isinstance(item.get("uniqueid"), dict) else None
-    set_video_info(li, info, resume=item.get("resume") or {}, unique_ids=unique_ids, default_id="tmdb",
+    set_video_info(li, info, resume=resume, unique_ids=unique_ids, default_id="tmdb",
                    rating=rating, votes=votes or 0, cast=item.get("cast") if isinstance(item.get("cast"), list) else None,
                    actor=getattr(xbmc, "Actor", None))
 
@@ -665,21 +702,22 @@ def render(xbmc, xbmcgui, xbmcplugin, handle, entry, today=None, helper_playable
     for item in entry["files"]:
         if genre_excluded(item, exclude_genres):
             continue
-        if hide_watched and int(item.get("playcount") or 0) > 0:
+        if hide_watched and _positive_number(item.get("playcount")) > 0:
             continue
         url = item["file"]
         folder = item.get("filetype") == "directory"
         kind = media_type(item, content)
         li = xbmcgui.ListItem(label=item.get("label") or item.get("title") or "", path=url, offscreen=True)
-        _set_info(xbmc, li, item, kind)
+        point = item.get("resume")
+        resume = {key: _positive_number(point.get(key)) for key in ("position", "total")} if isinstance(point, dict) else {}
+        _set_info(xbmc, li, item, kind, resume)
         li.setArt(item.get("art") or {})
         props, context = item_actions(item, kind, entry["source"])
         extra, playable = helper_item(item, entry["source"])
         playable = playable and helper_playable
         props.update(extra)
-        resume = item.get("resume") or {}
         if resume.get("position") and resume.get("total"):
-            props["watchedprogress"] = str(int(100 * float(resume["position"]) / float(resume["total"])))
+            props["watchedprogress"] = str(int(100 * min(1, resume["position"] / resume["total"])))
         if str(item.get("lastplayed", ""))[:10] == today:
             props["km_watched_today"] = "true"
         if props:
