@@ -15,7 +15,8 @@ class ShieldExitTests(unittest.TestCase):
         for version in ('22.0-BETA2 (21.90.802) Git:20250901-abc', '22.0-RC1 (21.95.900) Git:20260927-28ea2eac1e',
                         '22.0-RC1', '22.0-BETA2'):
             self.assertTrue(shield_exit.supported_build(version), version)
-        for version in ('22.0-RC2 (21.96) Git:x', '22.0-RC10', '22.0-RC12 Git:x', '22.0-BETA21', '22.0-BETA3',
+        for version in ('23.0-ALPHA1 (22.90.701) Git:20270101-6908823978',
+                        '22.0-RC2 (21.96) Git:x', '22.0-RC10', '22.0-RC12 Git:x', '22.0-BETA21', '22.0-BETA3',
                         '22.0 (22.0.0) Git:20261101-final', '22.1-RC1', '21.2 (21.2.0)', '', None, 'x22.0-RC1'):
             self.assertFalse(shield_exit.supported_build(version), version)
 
