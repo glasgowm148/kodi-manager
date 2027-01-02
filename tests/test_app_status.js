@@ -68,6 +68,29 @@ test('read-only pipeline refresh/copy use supported reads and disable backup', a
   assert.equal(vm.runInContext('state.writeEnabled',ui), false);
 });
 
+test('the account confirmation uses the edited field when XML and database IDs match', async () => {
+  const {ui, elements} = harness();
+  await ui.accountsView();
+  const shared = {accountComponent:'plugin.video.fenlight', accountSetting:'account'};
+  const fields = [
+    {type:'text', value:'unchanged', dataset:{...shared, accountSource:'settings.xml', original:'unchanged'}},
+    {type:'password', value:'private-new', dataset:{...shared, accountSource:'settings.db', original:'private-old'}}
+  ];
+  ui.document.querySelectorAll = selector => selector === '[data-account-setting]' ? fields : [];
+  let detail;
+  ui.confirmDialog = async options => { detail = options.detail; return false; };
+  await elements.get('#saveAccounts').onclick();
+  assert.doesNotMatch(detail, /private|unchanged/);
+  assert.match(detail, /settings\.db/);
+  assert.match(detail, /•••/);
+});
+
+test('a numeric zero in an account field remains unchanged on load', async () => {
+  const {ui} = harness();
+  const html = ui.accountField({component:'plugin.video.fenlight', id:'limit', type:'integer', value:0});
+  assert.match(html, /data-original="0" value="0"/);
+});
+
 test('accounts cannot submit writes when writes are off', async () => {
   const {ui,elements,calls} = harness(true);
   await ui.accountsView();

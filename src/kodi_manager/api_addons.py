@@ -9,7 +9,7 @@ try:
     from .backup import BackupAborted, create_backup, create_stack_backup, list_backups, restore_backup, restore_stack_backup
     from .settings_schema import parse_schema, flatten_settings, parse_user_settings
     from .dashboard_data import backup_timeline, make_baseline, settings_for_addon, stack_backup_addons
-    from .pipeline import write_settings
+    from .pipeline import validate_setting_change, write_settings
     from .validation import coerce_setting
     from . import fenlight_db
     from .write_policy import RequestRefused, check_writable, read_only_reason
@@ -20,7 +20,7 @@ except ImportError:
     from backup import BackupAborted, create_backup, create_stack_backup, list_backups, restore_backup, restore_stack_backup
     from settings_schema import parse_schema, flatten_settings, parse_user_settings
     from dashboard_data import backup_timeline, make_baseline, settings_for_addon, stack_backup_addons
-    from pipeline import write_settings
+    from pipeline import validate_setting_change, write_settings
     from validation import coerce_setting
     import fenlight_db
     from write_policy import RequestRefused, check_writable, read_only_reason
@@ -220,28 +220,31 @@ class AddonRoutes(RequestHandler):
         check_writable(aid, addon, self.state.config)
         adapter = adapter_for(addon, self.state.kodi, self.state.index.addons)
         changes = self.body().get("changes", [])
-        if not isinstance(changes, list):
-            raise ValueError("changes must be a list")
+        if not isinstance(changes, list) or not changes:
+            raise RequestRefused("Expected a non-empty list of changes")
         settings = flatten_settings(parse_schema(addon.get("settings_schema_path"), addon.get("path"), addon.get("user_settings_path"), True))
-        clean, db_pairs = [], []
+        clean, db_pairs, seen = [], [], set()
+        raw = None
         try:
             for ch in changes:
                 if not isinstance(ch, dict):
                     raise ValueError("Each change must be an object")
                 sid = ch.get("id")
-                if not isinstance(sid, str):
+                if not isinstance(sid, str) or not sid:
                     # A list or object id would fail the lookups below with a TypeError.
                     raise RequestRefused("Each change needs a setting id")
-                if aid == fenlight_db.FENLIGHT_ID and ch.get("source") == "settings.db":
-                    db_pairs.append((sid, ch.get("value")))
+                source = validate_setting_change(aid, sid, ch, seen)
+                if source == "settings.db":
+                    db_pairs.append((sid, ch["value"]))
                     continue
-                if ch.get("source") == "raw":
-                    raw = parse_user_settings(addon.get("user_settings_path"))
+                if source == "raw":
+                    if sid in settings:
+                        raise RequestRefused("Use settings.xml for schema setting: %s" % sid, setting_id=sid)
+                    if raw is None:
+                        raw = parse_user_settings(addon.get("user_settings_path"))
                     if sid not in raw:
                         raise RequestRefused("Unknown raw setting: %s" % sid)
-                    if ch.get("value") is None or isinstance(ch.get("value"), (dict, list)):
-                        raise ValueError("Expected a single value: %s" % sid)
-                    clean.append({"id": sid, "value": str(ch.get("value")), "source": "raw", "previous": raw[sid]})
+                    clean.append({"id": sid, "value": str(ch["value"]), "source": "raw", "previous": raw[sid]})
                     continue
                 if sid not in settings:
                     raise RequestRefused("Unknown setting: %s" % sid)

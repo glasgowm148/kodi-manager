@@ -48,6 +48,29 @@ def _raw(sid, value):
     return {"component": "plugin.video.pov", "setting_id": sid, "value": value, "source": "raw"}
 
 
+@pytest.mark.parametrize("apply", [pipeline.apply_pipeline_settings, pipeline.apply_account_settings])
+@pytest.mark.parametrize("changes", [
+    [],
+    [_raw("a", "new"), _raw("a", "other")],
+    [_raw("a", None)],
+    [{"component": "plugin.video.pov", "setting_id": "a", "source": "raw"}],
+])
+def test_malformed_batches_cannot_clear_or_overwrite_a_setting(apply, changes, pov, monkeypatch):
+    kodi = FlakyKodi({})
+    index = SimpleNamespace(get={"plugin.video.pov": pov}.get)
+    monkeypatch.setattr(pipeline, "_backup_touched", lambda *args: pytest.fail("unexpected backup"))
+    with pytest.raises(ValueError):
+        apply(kodi, index, changes, True)
+    assert not kodi.writes
+
+
+def test_explicit_empty_string_can_still_clear_an_account_setting(pov):
+    kodi = FlakyKodi({})
+    index = SimpleNamespace(get={"plugin.video.pov": pov}.get)
+    pipeline.apply_account_settings(kodi, index, [_raw("a", "")], True)
+    assert kodi.values == {("plugin.video.pov", "a"): ""}
+
+
 def test_pipeline_batch_failure_puts_earlier_settings_back(pov):
     kodi = FlakyKodi({}, fail_on=2)
     index = SimpleNamespace(get={"plugin.video.pov": pov}.get)

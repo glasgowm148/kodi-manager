@@ -448,15 +448,34 @@ def pipeline_backup(index, kodi_version="", pipeline_obj=None):
     return manifest
 
 
+def validate_setting_change(aid, sid, change, seen):
+    """Check the destination shared by add-on, account and pipeline writes."""
+    source = change.get("source", "settings.xml")
+    if source not in ("settings.xml", "raw", "settings.db"):
+        raise RequestRefused("Unknown settings source", setting_id=sid)
+    if source == "settings.db" and aid != fenlight_db.FENLIGHT_ID:
+        raise RequestRefused("Only Fen Light uses settings.db", setting_id=sid)
+    if change.get("value") is None or isinstance(change["value"], (dict, list)):
+        raise RequestRefused("Expected a single value: %s" % sid, setting_id=sid)
+    # Raw and schema-backed edits both write Kodi's XML. The database can
+    # legitimately have a separate setting with the same name.
+    target = (aid, sid, source == "settings.db")
+    if target in seen:
+        raise RequestRefused("Duplicate setting change: %s" % sid, setting_id=sid)
+    seen.add(target)
+    return source
+
+
 def _plan_changes(index, changes, config, account=False):
     """Validate a whole batch of pipeline/account changes before anything is written.
 
     Returns a list of planned writes. Raises WriteRefused (a PermissionError)
     for add-ons outside the write policy and ValueError for bad changes.
     """
-    if not isinstance(changes, list):
-        raise ValueError("changes must be a list")
-    plan, db_changes = [], {}
+    if not isinstance(changes, list) or not changes:
+        raise ValueError("Expected a non-empty list of changes")
+    plan, db_changes, seen = [], {}, set()
+    schemas, saved = {}, {}
     for ch in changes:
         if not isinstance(ch, dict):
             raise ValueError("Each change must be an object")
@@ -468,25 +487,25 @@ def _plan_changes(index, changes, config, account=False):
         if not addon:
             raise ValueError("Component not detected: %s" % aid)
         check_writable(aid, addon, config)
-        value = ch.get("value")
-        if value is None:
-            value = ""
-        source = ch.get("source")
+        source = validate_setting_change(aid, sid, ch, seen)
+        value = ch["value"]
         if source == "settings.db":
-            if aid != fenlight_db.FENLIGHT_ID:
-                raise ValueError("settings.db changes are only supported for Fen Light")
             db_changes.setdefault(aid, (addon, []))[1].append((sid, value))
             continue
+        if aid not in schemas:
+            parsed = parse_schema(addon.get("settings_schema_path"), addon.get("path"), addon.get("user_settings_path"), True)
+            schemas[aid] = flatten_settings(parsed)
+        setting = schemas[aid].get(sid)
         if source == "raw":
-            if sid not in parse_user_settings(addon.get("user_settings_path")):
+            if setting is not None:
+                raise ValueError("Use settings.xml for schema setting: %s" % sid)
+            if aid not in saved:
+                saved[aid] = parse_user_settings(addon.get("user_settings_path"))
+            if sid not in saved[aid]:
                 raise ValueError("Unknown raw setting: %s" % sid)
-            if isinstance(value, (dict, list)):
-                raise ValueError("Expected a single value: %s" % sid)
             plan.append({"component": aid, "addon": addon, "setting_id": sid, "value": str(value), "source": "raw",
-                         "previous": parse_user_settings(addon.get("user_settings_path")).get(sid, "")})
+                         "previous": saved[aid][sid]})
             continue
-        parsed = parse_schema(addon.get("settings_schema_path"), addon.get("path"), addon.get("user_settings_path"), True)
-        setting = flatten_settings(parsed).get(sid)
         if not setting:
             raise ValueError(("Account setting not safely writable: %s" if account else "Unknown setting: %s") % sid)
         if account:

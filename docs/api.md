@@ -124,6 +124,11 @@ existing `/api/kodi/logs` raw-tail response is unchanged. No raw credentials are
 
 ## Add-on settings and backups
 
+For add-on, playback and account saves, send a non-empty batch with one explicit
+value per setting in each store. To clear a text field that allows it, send
+`""`. Missing values and `null` are rejected. Use `raw` only for saved XML
+entries that have no schema definition.
+
 `GET /api/addons` returns the existing inventory plus `purpose`, `role`, `role_label`,
 `has_service` (true/false when a manifest was read, otherwise null), `active_skin`,
 `required_by[{addon_id, name, enabled, optional}]` and `cleanup{code, label, detail}`.
@@ -137,7 +142,7 @@ dependent is never proof that uninstalling is safe. This API does not uninstall 
 | Method and path | Writes | Request | Response `data` |
 |---|---|---|---|
 | `GET /api/addons/ID/settings` | – | – | `{addon_id, name, adapter, groups[{label, settings[]}], warnings[], editable, read_only_reason}`. Each setting has `id`, `label`, `type`, `value`, `default`, `options`, `editable`, `masked`, `description`, `warning`. When `editable` is `false`, show the settings read-only with `read_only_reason`. |
-| `PATCH /api/addons/ID/settings` | yes | `{"changes": [{"id": "SETTING", "value": "VALUE", "source": "settings.xml"}]}`; `source` may be `settings.db` (Fen Light) or `raw` | `{changed_count, backup_id, warnings[]}`. `403 addon_not_allowed` for add-ons outside the detected stack unless listed in **Also allow editing these add-ons**. |
+| `PATCH /api/addons/ID/settings` | yes | `{"changes": [{"id": "SETTING", "value": "VALUE", "source": "settings.xml"}]}`; `source` defaults to `settings.xml`. Use `settings.db` for Fen Light database entries or `raw` for raw XML. Send at least one edit and only one value per ID in each store. | `{changed_count, backup_id, warnings[]}`. `403 addon_not_allowed` for add-ons outside the detected stack unless listed in **Also allow editing these add-ons**. |
 | `POST /api/addons/ID/backup` | yes | `{}` | Backup manifest: `{backup_id, addon_id, addon_name, addon_version, timestamp, files_copied, …}` |
 | `GET /api/addons/ID/backups` | – | – | `{backups[]}`: that add-on's manifests, newest first |
 | `POST /api/addons/ID/restore` | yes | `{"backup_id": "…", "force": false}` | `{restored: true, backup_id, undo_backup_id, restart_required, live?}`. Restore `undo_backup_id` to undo. `live` is present when the active skin was restored (see below). |

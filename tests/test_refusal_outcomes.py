@@ -71,6 +71,21 @@ def test_settings_batch_refusals_are_refused(service, change, message):
     assert service.writes == [] and not service.backups.exists()
 
 
+@pytest.mark.parametrize("changes", [
+    [],
+    [{"id": "limit", "value": "8", "source": "settings.db"}],
+    [{"id": "limit", "value": "8", "source": "settings.dbb"}],
+    [{"id": "limit", "value": "8", "source": ["settings.xml"]}],
+    [{"id": "limit", "value": "invalid", "source": "raw"}],
+    [{"id": "limit", "value": "8"}, {"id": "limit", "value": "10", "source": "raw"}],
+    [{"id": "name", "value": "a"}, {"id": "name", "value": "b"}],
+])
+def test_settings_reject_ambiguous_or_empty_edits_before_backup(service, changes):
+    status, body = service.request("PATCH", "/api/addons/plugin.video.pov/settings", {"changes": changes})
+    assert status == 400 and _outcome(body) == ("bad_request", "refused")
+    assert service.writes == [] and not service.backups.exists()
+
+
 def test_setting_not_editable_is_refused(service, monkeypatch):
     from kodi_manager import api_addons
     monkeypatch.setattr(api_addons, "flatten_settings", lambda parsed: {"name": {"editable": False}})

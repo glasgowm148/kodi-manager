@@ -2,6 +2,10 @@
 
 ## 0.7.46 — unreleased
 
+- Keep the last good widget when a provider returns a malformed page. Skip invalid resume times and refresh the row when View more changes.
+- Save Fen Light database and XML edits independently when their names match. Keep private values hidden in the save confirmation after revealing a field.
+- Reject empty batches, duplicate edits and unknown sources before creating a backup. Omitting a value can no longer clear an account or playback setting.
+- Keep a slow save from clearing unsaved edits on another page.
 - Cached movie and TV watchlists, recommendations and TMDb Helper watch history now include **View more**. Recent POV watchlist previews open the full watchlist.
 - Profiles can allow authenticated voice search from the same device while keeping dashboard edits off. This option starts off. Existing write permissions are unchanged.
 

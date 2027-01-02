@@ -222,12 +222,18 @@ async function loadStatus(){
   applyStatus(status);
   return status;
 }
+function settingField(id, source){
+  return [...document.querySelectorAll("[data-setting]")].find(input =>
+    input.dataset.setting === id && (!source || (input.dataset.source || "settings.xml") === source));
+}
 function setDirty(addonId, settingId, value, source="settings.xml"){
   state.dirtyAddon = addonId;
-  const el = [...document.querySelectorAll("[data-setting]")].find(x => x.dataset.setting === settingId);
+  // Fen Light can use the same ID in settings.xml and settings.db.
+  const key = JSON.stringify([source, settingId]);
+  const el = settingField(settingId, source);
   const original = el ? (el.dataset.original ?? "") : undefined;
-  if (original !== undefined && String(value) === String(original)) delete state.dirtyChanges[settingId];
-  else state.dirtyChanges[settingId] = {value, source};
+  if (original !== undefined && String(value) === String(original)) delete state.dirtyChanges[key];
+  else state.dirtyChanges[key] = {id:settingId, value, source};
   if (!Object.keys(state.dirtyChanges).length) state.dirtyAddon = "";
   updateDirtyBar();
 }
@@ -311,7 +317,8 @@ const QUICK_UNDO_MS = 10000;
 function markInvalidSetting(id){
   document.querySelectorAll(".setting-invalid").forEach(el => { el.classList.remove("setting-invalid"); el.removeAttribute("aria-invalid"); });
   if (typeof id !== "string" || !id) return null;
-  const el = [...document.querySelectorAll("[data-setting]")].find(x => x.dataset.setting === id);
+  const edits = Object.values(state.dirtyChanges).filter(change => change.id === id);
+  const el = settingField(id, edits.length === 1 ? edits[0].source : undefined);
   if (!el) return null;
   el.classList.add("setting-invalid");
   el.setAttribute("aria-invalid", "true");
@@ -319,23 +326,46 @@ function markInvalidSetting(id){
   el.focus?.();
   return el;
 }
+async function patchSettings(path, changes, fields){
+  // A successful save reloads the fields. Don't let edits made during the request disappear.
+  const editable = [...fields].filter(input => !input.disabled);
+  editable.forEach(input => { input.disabled = true; });
+  try {
+    return await apiMethod("PATCH", path, {changes});
+  } finally {
+    editable.forEach(input => { input.disabled = false; });
+  }
+}
 async function saveDirty(){
-  const changes = Object.entries(state.dirtyChanges).map(([id,item]) => ({id,value:item.value,source:item.source}));
+  const here = stillOnPage();
+  const edits = state.dirtyChanges;
+  const changes = Object.values(edits);
   const addonId = state.dirtyAddon;
   if (!addonId || !changes.length || !state.writeEnabled) return;
   const preview = changes.map(ch => {
-    const el = [...document.querySelectorAll("[data-setting]")].find(x => x.dataset.setting === ch.id);
-    return changePreview(ch.id, el?.dataset.original ?? "", ch.value, el?.type === "password" || appSecretSetting({id:ch.id}));
+    const el = settingField(ch.id, ch.source);
+    const secret = el?.dataset.secret === "true" || el?.type === "password" || appSecretSetting({id:ch.id});
+    const prefix = ch.source === "settings.db" ? "settings.db · " : "";
+    return prefix + changePreview(ch.id, el?.dataset.original ?? "", ch.value, secret);
   }).join("\n\n");
   if (!(await confirmDialog({title:`Save ${changes.length} change${changes.length === 1 ? "" : "s"}?`, message:"A backup of this add-on’s settings is created first.", detail:preview, confirmLabel:"Save"}))) return;
+  if (!here() || edits !== state.dirtyChanges) return;
   let r;
-  try { r = await apiMethod("PATCH", `/api/addons/${encodeURIComponent(addonId)}/settings`, {changes}); }
-  catch (error) { markInvalidSetting(error?.details?.setting_id); throw error; }
-  clearDirty();
+  try {
+    r = await patchSettings(`/api/addons/${encodeURIComponent(addonId)}/settings`, changes,
+                            document.querySelectorAll("[data-setting]"));
+  }
+  catch (error) {
+    if (here() && edits === state.dirtyChanges) markInvalidSetting(error?.details?.setting_id);
+    throw error;
+  }
   const savedAt = Date.now();
   // The backup is the whole add-on folder as it was before this save; a later tap asks first.
   toast(`Saved ${r.changed_count} change${r.changed_count === 1 ? "" : "s"}. Backup ${r.backup_id}.`, "ok", r.backup_id ? {actions:[{label:"Restore settings from before this save", run:() => restoreAddonBackup(addonId, r.backup_id, {confirmFirst:Date.now() - savedAt > QUICK_UNDO_MS})}]} : {});
-  await route();
+  if (here() && edits === state.dirtyChanges) {
+    clearDirty();
+    await route();
+  }
 }
 function isUnset(v){
   if (v === undefined || v === null) return true;
@@ -930,7 +960,7 @@ function accountField(s){
   const type = String(s.type || "").toLowerCase();
   const input = (type === "boolean" || type === "bool")
     ? `<select data-account-component="${esc(s.component)}" data-account-setting="${esc(s.id)}" data-account-source="${esc(s.source)}" data-original="${esc(s.value ?? "")}" ${canEdit ? "" : "disabled"}>${appBooleanOptions(s.value)}</select>`
-    : `<input type="${appSecretSetting(s) ? "password" : "text"}" autocomplete="off" data-account-component="${esc(s.component)}" data-account-setting="${esc(s.id)}" data-account-source="${esc(s.source)}" data-original="${esc(s.value ?? "")}" value="${esc(s.value || "")}" placeholder="${esc(ph)}" ${canEdit ? "" : "disabled"}>`;
+    : `<input type="${appSecretSetting(s) ? "password" : "text"}" autocomplete="off" data-account-component="${esc(s.component)}" data-account-setting="${esc(s.id)}" data-account-source="${esc(s.source)}" data-original="${esc(s.value ?? "")}" value="${esc(s.value ?? "")}" placeholder="${esc(ph)}" ${canEdit ? "" : "disabled"}>`;
   return `<div class="setting-card"><label><span><b title="${esc(s.id)}">${esc(friendlyName(s.id, s.label))}</b> ${isSet ? "<span class='badge'>set</span>" : "<span class='badge'>unset</span>"}<br><span class="muted">${esc(s.description || describeSetting(s.id, s.label))}${canEdit ? "" : " · read-only"}</span></span>${input}</label></div>`;
 }
 const ACCOUNT_NAMES = {trakt:"Trakt", torbox:"TorBox", tmdb:"TMDb", debrid:"Debrid services"};
@@ -948,14 +978,21 @@ async function accountsView(){
   $("#saveAccounts").onclick = withErrors(async () => {
     if (!state.writeEnabled) return;
     const here = stillOnPage();
-    const changes = [...document.querySelectorAll("[data-account-setting]")].filter(i=>!i.disabled).filter(i=>String(i.value) !== String(i.dataset.original ?? "")).map(i=>({component:i.dataset.accountComponent,setting_id:i.dataset.accountSetting,source:i.dataset.accountSource,value:i.value}));
-    if (!changes.length) return toast("No account changes entered.", "info");
-    const preview = changes.map(ch => {
-      const el = [...document.querySelectorAll("[data-account-setting]")].find(x => x.dataset.accountSetting === ch.setting_id && x.dataset.accountComponent === ch.component);
-      return `${ch.component} / ${changePreview(ch.setting_id, el?.dataset.original, ch.value, el?.type === "password" || appSecretSetting({id:ch.setting_id}))}`;
+    const fields = [...document.querySelectorAll("[data-account-setting]")];
+    const edited = fields.filter(el => !el.disabled && el.value !== (el.dataset.original ?? ""));
+    if (!edited.length) return toast("No account changes entered.", "info");
+    const changes = edited.map(({dataset, value}) => ({
+      component:dataset.accountComponent, setting_id:dataset.accountSetting, source:dataset.accountSource, value
+    }));
+    const preview = changes.map((ch, index) => {
+      const el = edited[index];
+      const secret = el.type === "password" || appSecretSetting({id:ch.setting_id});
+      const prefix = ch.source === "settings.db" ? "settings.db · " : "";
+      return `${ch.component} / ${prefix}${changePreview(ch.setting_id, el.dataset.original, ch.value, secret)}`;
     }).join("\n\n");
     if (!(await confirmDialog({title:`Replace ${changes.length} account value${changes.length === 1 ? "" : "s"}?`, message:"A backup is created first.", detail:preview, confirmLabel:"Save"}))) return;
-    const r = await apiMethod("PATCH","/api/accounts/settings",{changes});
+    if (!here()) return;
+    const r = await patchSettings("/api/accounts/settings", changes, fields);
     toast(`Saved ${r.changed_count}. Backup ${r.backup_id}.`, "ok");
     if (here()) await accountsView();
   });

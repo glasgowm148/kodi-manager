@@ -372,7 +372,9 @@ test('settings save offers a clearly labelled restore that asks first after the 
   h.ui.apiMethod = async () => ({changed_count:2, backup_id:'b1'});
   h.ui.route = async () => {};
   h.ui.confirmDialog = async options => { confirms.push(options.title); return confirms.length > 1 ? false : true; };
-  vm.runInContext('state.writeEnabled = true; state.dirtyAddon = "plugin.video.pov"; state.dirtyChanges = {a:{value:"1"}, b:{value:"2"}};', h.ui);
+  vm.runInContext('state.writeEnabled = true', h.ui);
+  h.ui.setDirty('plugin.video.pov', 'a', '1');
+  h.ui.setDirty('plugin.video.pov', 'b', '2');
   await h.ui.saveDirty();
   const button = h.toasts()[0].children[1];
   assert.equal(button.textContent, 'Restore settings from before this save');
@@ -425,11 +427,89 @@ test('a refused settings batch highlights the setting named in details.setting_i
   const {ui} = withApp({document:{querySelector:() => null, querySelectorAll:selector => selector === '[data-setting]' ? fields : selector === '.setting-invalid' ? fields.filter(f => f.classes.has('setting-invalid')) : []}});
   ui.confirmDialog = async () => true;
   ui.apiMethod = async () => { throw Object.assign(new Error('quality: Value not in options'), {status:400, code:'bad_request', details:{setting_id:'quality'}}); };
-  vm.runInContext('state.writeEnabled = true; state.dirtyAddon = "plugin.video.pov"; state.dirtyChanges = {timeout:{value:"5"}, quality:{value:"8K"}};', ui);
+  vm.runInContext('state.writeEnabled = true', ui);
+  ui.setDirty('plugin.video.pov', 'timeout', '5');
+  ui.setDirty('plugin.video.pov', 'quality', '8K');
   await assert.rejects(ui.saveDirty(), /quality: Value not in options/);
   assert.equal(fields[1].classes.has('setting-invalid'), true);
   assert.equal(fields[1].attrs['aria-invalid'], 'true');
   assert.equal(fields[1].focused, true);
   assert.equal(fields[0].classes.has('setting-invalid'), false);
   assert.equal(vm.runInContext('Object.keys(state.dirtyChanges).length', ui), 2, 'unsaved edits are kept');
+});
+
+test('settings with the same ID in XML and the database are independent through save', async () => {
+  const fields = [
+    {dataset:{setting:'quality', original:'720', source:'settings.xml'}},
+    {dataset:{setting:'quality', original:'480', source:'settings.db'}}
+  ];
+  const {ui} = withApp({document:{querySelector:() => null, querySelectorAll:() => fields}});
+  vm.runInContext('state.writeEnabled = true', ui);
+  const edit = (value,source) => ui.setDirty('plugin.video.fenlight', 'quality', value, source);
+  edit('1080','settings.xml');
+  edit('720','settings.db');
+  assert.equal(vm.runInContext('Object.keys(state.dirtyChanges).length', ui), 2);
+  edit('480','settings.db');
+  assert.equal(vm.runInContext('Object.keys(state.dirtyChanges).length', ui), 1);
+  edit('720','settings.db');
+  let detail, payload;
+  ui.confirmDialog = async options => { detail = options.detail; return true; };
+  ui.apiMethod = async (method, path, body) => { payload = JSON.parse(JSON.stringify(body)); return {changed_count:2}; };
+  ui.toast = () => {};
+  ui.route = async () => {};
+  await ui.saveDirty();
+  assert.match(detail, /720 -> 1080/);
+  assert.match(detail, /480 -> 720/);
+  assert.deepEqual(payload.changes, [
+    {id:'quality',value:'1080',source:'settings.xml'},
+    {id:'quality',value:'720',source:'settings.db'}
+  ]);
+});
+
+test('a slow settings save cannot clear edits on the next page', async () => {
+  const {ui} = withApp({document:{querySelector:() => null, querySelectorAll:() => []}});
+  vm.runInContext('state.writeEnabled = true', ui);
+  ui.setDirty('plugin.video.first', 'quality', '720');
+  ui.confirmDialog = async () => true;
+  ui.apiMethod = async () => {
+    ui.clearDirty();
+    ui.endRoute();
+    ui.setDirty('plugin.video.second', 'quality', '1080');
+    return {changed_count:1};
+  };
+  ui.toast = () => {};
+  let renders = 0;
+  ui.route = async () => { renders++; };
+  await ui.saveDirty();
+  assert.equal(vm.runInContext('state.dirtyAddon', ui), 'plugin.video.second');
+  assert.equal(ui.hasUnsavedChanges(), true);
+  assert.equal(renders, 0);
+});
+
+test('while a save is pending only the current editable fields are locked and then restored on failure', async () => {
+  const fields = [{dataset:{setting:'size'}, disabled:false}, {dataset:{setting:'locked'}, disabled:true}];
+  const {ui} = withApp({document:{querySelector:() => null, querySelectorAll:s => s === '[data-setting]' ? fields : []}});
+  vm.runInContext('state.writeEnabled = true', ui);
+  ui.setDirty('plugin.video.first', 'size', '10');
+  ui.confirmDialog = async () => true;
+  ui.apiMethod = async () => {
+    assert.equal(fields[0].disabled, true);
+    throw new Error('offline');
+  };
+  await assert.rejects(ui.saveDirty(), /offline/);
+  assert.equal(fields[0].disabled, false);
+  assert.equal(fields[1].disabled, true);
+  assert.equal(ui.hasUnsavedChanges(), true);
+});
+
+test('revealing a private field does not reveal old or new values in the save dialog', async () => {
+  const field = {type:'text',dataset:{setting:'account', original:'synthetic-a', secret:'true', source:'raw'}};
+  const {ui} = withApp({document:{querySelector:() => null, querySelectorAll:() => [field]}});
+  vm.runInContext('state.writeEnabled = true', ui);
+  ui.setDirty('plugin.video.example','account','synthetic-b','raw');
+  let detail;
+  ui.confirmDialog = async options => { detail = options.detail; return false; };
+  await ui.saveDirty();
+  assert.doesNotMatch(detail, /synthetic/);
+  assert.match(detail, /•••/);
 });
