@@ -505,6 +505,22 @@ def test_fetch_follows_next_page_up_to_the_requested_pages():
         wc.fetch(PagedRPC(pages=5, fail_on=2), MOVIES, pages=3)  # do not cache partial success
 
 
+def test_circular_next_page_cannot_replace_a_complete_listing():
+    first = MOVIES + "&new_page=1"
+
+    class Circular(PagedRPC):
+        def __call__(self, method, params=None):
+            result = super().__call__(method, params)
+            if len(self.calls) == 2:
+                result["result"]["files"][-1]["file"] = first
+            return result
+
+    rpc = Circular(pages=5)
+    with pytest.raises(ValueError):
+        wc.fetch(rpc, first, pages=4)
+    assert len(rpc.calls) == 2
+
+
 def test_fetch_ignores_next_page_items_to_other_routes():
     class Odd(PagedRPC):
         def __call__(self, method, params=None):
@@ -930,7 +946,9 @@ def test_touch_keeps_the_listing_last_for_the_empty_row_count(tmp_path):
 
 @pytest.mark.parametrize("result", [{"files": None}, {"files": "unavailable"}, {"files": [{}]},
                                      {"files": [{"label": "Next page", "filetype": "directory"}]},
-                                     {"files": [], "limits": {"total": 3}}])
+                                     {"files": [], "limits": {"total": 3}},
+                                     {"files": [{"file": "film.mkv"}], "limits": {"total": 2}},
+                                     {"limits": {"total": False}}])
 def test_malformed_progress_response_retains_the_working_row(tmp_path, result):
     cache = wc.WidgetCache(tmp_path)
     saved = wc.fetch(FakeRPC(listing("Keep my progress")), CONTINUE)

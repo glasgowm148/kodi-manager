@@ -356,8 +356,9 @@ def fetch_listing(jsonrpc, source, pages=1):
     partial refresh cannot replace the last complete listing. ``has_more`` says the add-on offered another page.
     """
     current, out, more, art = validate_source(source), [], False, None
-    seen = set()
+    seen, visited = set(), set()
     for _page in range(_clamp_pages(pages)):
+        visited.add(current)
         reply = jsonrpc("Files.GetDirectory", {"directory": current, "media": "video", "properties": FIELDS})
         if not isinstance(reply, dict) or reply.get("error") or not isinstance(reply.get("result"), dict):
             raise ValueError("Source directory could not be read")
@@ -367,11 +368,17 @@ def fetch_listing(jsonrpc, source, pages=1):
         # Kodi can omit files on a confirmed zero-result listing. Treat a
         # malformed page as a failed refresh, never as "finished watching".
         files = result.get("files", [] if total == 0 else None)
-        if not isinstance(files, list) or (not files and total not in (None, 0)):
+        if not isinstance(files, list):
             raise ValueError("Invalid source directory listing")
+        # No JSON-RPC limits were requested, so this count covers the whole
+        # directory, including any Next page entry supplied by the add-on.
+        if total is not None and (type(total) is not int or total != len(files)):
+            raise ValueError("Inconsistent source directory count")
         page = normalise(files)
         nxt = [item for item in files if isinstance(item, dict) and _next_page(item)]
         current = _next_page_url(source, current, nxt[0]) if len(nxt) == 1 else None
+        if current in visited:
+            raise ValueError("Circular source directory pagination")
         if files and not page and not current:
             raise ValueError("Source directory has no usable entries")
         for item in page:
