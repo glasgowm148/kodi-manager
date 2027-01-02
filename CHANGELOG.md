@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.7.46 — unreleased
+## 0.7.46 — 2027-01-02
 
 - Keep the last good widget when a provider returns a malformed page. Skip invalid resume times and refresh the row when View more changes.
 - Save Fen Light database and XML edits independently when their names match. Keep private values hidden in the save confirmation after revealing a field.

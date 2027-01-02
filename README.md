@@ -39,7 +39,7 @@ https://glasgowm148.github.io/kodi-manager/
 
 *All dashboard screenshots use demo data.* [Only see Configure?](docs/setup.md#only-configure-is-available) · [Can’t connect?](docs/troubleshooting.md) · [Full setup guide](docs/setup.md)
 
-**Here for [Bingie voice search](https://github.com/glasgowm148/bingie-companion#voice-search)?** You can skip the browser steps and leave LAN access off for voice on the TV. The public 0.7.45 release requires **Enable writes** for voice. Keep your token private.
+**Here for [Bingie voice search](https://github.com/glasgowm148/bingie-companion#voice-search)?** You can skip the browser steps and leave LAN access off for voice on the TV. In **Dashboard**, turn on **Allow voice search on this device when writes are off**. You can leave **Enable writes** off. Keep your token private.
 
 ## What you can do
 
@@ -123,7 +123,7 @@ available. Keep existing voice settings unless I request a change.
 
 **Can I browse without changing anything?** Kodi Manager starts read-only and listens only on the Kodi device. Enabling LAN access lets a browser on your network connect with the current profile’s token. Editing needs a separate **Enable writes** decision. [Permissions and profiles](docs/faq.md)
 
-**Which devices have been tested?** The preview targets Kodi 19+. We tested the [public 0.7.45 ZIP](https://github.com/glasgowm148/kodi-manager/releases/tag/v0.7.45) on an NVIDIA Shield with Kodi 22 RC1. The clean Bingie install, authentication, default write restrictions and local search all passed. See [compatibility](docs/compatibility.md) for the limits of those checks. Android TV, Google TV and Android-based Fire TV use the [same setup](docs/setup.md#android-tv-and-fire-tv). Vega OS is unsupported. [Apple TV](docs/apple-tv.md) is experimental.
+**Which devices have been tested?** The preview targets Kodi 19+. On an NVIDIA Shield with Kodi 22 RC1, we installed [0.7.46](https://github.com/glasgowm148/kodi-manager/releases/tag/v0.7.46) in a clean profile and confirmed that local voice search works with LAN access and dashboard edits off. We used a fixed phrase and left the microphone off. See [compatibility](docs/compatibility.md) for the limits of those checks. Android TV, Google TV and Android-based Fire TV use the [same setup](docs/setup.md#android-tv-and-fire-tv). Vega OS is unsupported. [Apple TV](docs/apple-tv.md) is experimental.
 
 **How do updates work?** Repository installs follow Kodi’s auto-update settings and receive preview builds. [Back up a customised installation](docs/recovery.md) before replacing it. For a pinned version, follow the [manual ZIP instructions](docs/setup-agent.md).
 
